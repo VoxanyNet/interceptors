@@ -864,7 +864,7 @@ impl Player {
         let current_velocity = area_context.space.rigid_body_set.get(self.body.body_handle).unwrap().vels().clone();
 
         self.angle_weapon_to_mouse(area_context.space);
-        self.angle_head_to_mouse(area_context.space);
+        //self.angle_head_to_mouse(area_context.space);
 
         self.materialize_tiles(area_context.space, area_context.tiles);
         
