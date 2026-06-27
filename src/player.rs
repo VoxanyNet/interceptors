@@ -3,7 +3,7 @@ use std::{collections::HashMap, f32::consts::PI, mem::{swap, take}, path::PathBu
 
 use cs_utils::drain_filter;
 use glamx::{Pose2, Vec2, vec2};
-use macroquad::{camera::Camera2D, color::{BLACK, WHITE}, input::{KeyCode, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_released, mouse_position, mouse_wheel}, shapes::draw_rectangle, text::{TextParams, draw_text, draw_text_ex}, window::{screen_height, screen_width}};
+use macroquad::{camera::Camera2D, color::{BLACK, WHITE}, input::{KeyCode, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_released, mouse_position, mouse_wheel}, math::{self}, shapes::draw_rectangle, text::{TextParams, draw_text, draw_text_ex}, ui::Drag::No, window::{screen_height, screen_width}};
 use rapier2d::{parry::query::Ray, prelude::{ImpulseJointHandle, QueryFilter, RevoluteJointBuilder, RigidBody, RigidBodyVelocity}};
 use serde::{Deserialize, Serialize};
 
@@ -340,7 +340,7 @@ impl Player {
 
             match item {
                 Some(item_slot) => {
-                    item_slot.item.draw_preview(ctx, 30., item_preview_pos, Some(item_color), 0.);
+                    item_slot.item.draw_preview(ctx, 30., 2, item_preview_pos, Some(item_color), 0.);
 
                     if item_slot.quantity > 1 {
 

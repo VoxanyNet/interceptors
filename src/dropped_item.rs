@@ -30,7 +30,8 @@ pub struct DroppedItem {
     pub id: DroppedItemId,
     pub size: glamx::Vec2,
     previous_velocity: RigidBodyVelocity<f32>,
-    pub despawn: bool
+    pub despawn: bool,
+    pub layer: u32
 
 }
 
@@ -84,7 +85,8 @@ impl DroppedItem {
             id: save.id,
             previous_velocity: RigidBodyVelocity::zero(),
             size: save.size,
-            despawn: false
+            despawn: false,
+            layer: save.layer
         }
     }
 
@@ -106,11 +108,20 @@ impl DroppedItem {
             item: item_save,
             velocity: *velocity,
             id: self.id.clone(),
-            size: collider_hx
+            size: collider_hx,
+            layer: self.layer,
 
         }
     }
-    pub fn new(item: Box<dyn Item>, pos: Pose2, vel: RigidBodyVelocity<f32>, space: &mut Space, textures: &ClientTextureLoader,  size: f32) -> Self {
+    pub fn new(
+        item: Box<dyn Item>, 
+        pos: Pose2, 
+        vel: RigidBodyVelocity<f32>, 
+        space: &mut Space, 
+        textures: &ClientTextureLoader,  
+        size: f32,
+        layer: u32
+    ) -> Self {
 
         let preview_size = item.get_preview_resolution(textures, size);
 
@@ -132,6 +143,7 @@ impl DroppedItem {
             item,
             body: rigid_body,
             collider,
+            layer,
             id: DroppedItemId::new(),
             previous_velocity: RigidBodyVelocity::zero(),
             size: glamx::Vec2::new(preview_size.x, preview_size.y),
@@ -170,6 +182,7 @@ impl DroppedItem {
         self.item.draw_preview(
             ctx, 
             size, 
+            self.layer,
             Vec2 {
                 x: macroquad_pos.x - half_extents.x,
                 y: macroquad_pos.y - half_extents.y,
@@ -187,7 +200,8 @@ pub struct DroppedItemSave {
     item: Box<dyn ItemSave>,
     velocity: RigidBodyVelocity<f32>,
     id: DroppedItemId,
-    size: glamx::Vec2
+    size: glamx::Vec2,
+    layer: u32
        
 }
 

@@ -22,6 +22,7 @@ pub trait Item: Downcast {
         &self, 
         ctx: &mut TickContext,
         size: f32,
+        layer: u32,
         draw_pos: Vec2,
         color: Option<Color>,
         rotation: f32

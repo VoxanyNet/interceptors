@@ -1,13 +1,13 @@
 use std::{collections::HashMap, fs::{self, read_to_string}, path::PathBuf, process::exit, time::Duration};
 
 use glamx::{Pose2, Vec2, vec2};
-use interceptors_lib::{ClientId, DrawCommand, DrawCommands, EditorMode, EditorTickContext, Prefabs, TickContext, area::{Area, AreaSave}, clip::Clip, decoration::Decoration, drawable::{DrawContext, Drawable}, dropped_item::DroppedItem, editor_context_menu::EditorContextMenu, font_loader::FontLoader, items::{Item, prop::prop_item::SimplePropItem}, load_assets, macroquad_to_rapier, material_loader::MaterialLoader, mouse_world_pos, rapier_mouse_world_pos, rapier_to_macroquad, selectable_object_id::{SelectableObject, SelectableObjectId}, texture_loader::ClientTextureLoader, weapons::Weapon};
+use interceptors_lib::{ClientId, DrawCommand, DrawCommands, DrawRectangleParameters, EditorMode, EditorTickContext, Prefabs, TickContext, area::{Area, AreaSave}, clip::Clip, decoration::Decoration, drawable::{DrawContext, Drawable}, dropped_item::DroppedItem, editor_context_menu::EditorContextMenu, font_loader::FontLoader, items::{Item, prop::prop_item::SimplePropItem}, load_assets, macroquad_to_rapier, material_loader::MaterialLoader, mouse_world_pos, rapier_mouse_world_pos, rapier_to_macroquad, selectable_object_id::{SelectableObject, SelectableObjectId}, texture_loader::ClientTextureLoader, weapons::Weapon};
 use log::info;
-use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{Color, GRAY, GREEN, RED, WHITE}, input::{KeyCode, MouseButton, is_key_down, is_key_released, is_mouse_button_down, is_mouse_button_released, mouse_delta_position, mouse_wheel}, math::{Rect}, shapes::{draw_rectangle, draw_rectangle_lines}, text::draw_text, time::draw_fps, window::{next_frame, screen_height, screen_width}};
+use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{Color, GRAY, GREEN, RED, WHITE}, input::{KeyCode, MouseButton, is_key_down, is_key_released, is_mouse_button_down, is_mouse_button_released, mouse_delta_position, mouse_wheel}, math::{self, Rect}, shapes::{draw_rectangle, draw_rectangle_lines}, text::draw_text, time::draw_fps, ui::Drag::No, window::{next_frame, screen_height, screen_width}};
 use rapier2d::{prelude::{ColliderBuilder, PointQuery, RigidBodyBuilder, RigidBodyVelocity}};
 use strum::Display;
 
-use crate::{editor_input_context::EditorInputContext, editor_mode_select_ui::EditorModeSelectUI, editor_ui_tick_context::EditorUITickContext, layer_toggle_ui::LayerToggleUI};
+use crate::{editor_input_context::EditorInputContext, editor_mode_select_ui::EditorModeSelectUI, editor_ui_tick_context::EditorUITickContext, layer_toggle_ui::LayerToggleUI, new_spawner::NewSpawner, spawner::Spawner};
 
 
 
@@ -20,6 +20,7 @@ pub struct AreaEditor {
     area: Area,
     textures: ClientTextureLoader,
     spawner: Spawner,
+    new_spawner: NewSpawner,
     selected_mode: usize,
     mode_options: Vec<EditorMode>,
     camera_rect: Rect,
@@ -335,6 +336,7 @@ impl AreaEditor {
             area: Area::from_save(area_save.clone(), None, &assets.prefabs, (&assets.textures).into()),
             textures: assets.textures,
             spawner,
+            new_spawner: NewSpawner::new(),
             selected_mode: 0,
             mode_options: vec![EditorMode::Select, EditorMode::PrefabPlacement, EditorMode::SetSpawnPoint, EditorMode::TilePlacement],
             camera_rect,
@@ -631,7 +633,31 @@ impl AreaEditor {
         }
     }
 
+    async fn draw_hud(&mut self) {
 
+        let current_mode = self.current_mode();
+        let rapier_cursor = self.rapier_cursor();
+
+        let mut ctx: TickContext = EditorTickContext {
+            e: &false,
+            camera_rect: &mut self.camera_rect,
+            current_mode: &current_mode,
+            cursor: &mut self.cursor,
+            rapier_cursor: &rapier_cursor,
+            textures: &self.textures,
+            draw_commands: &mut self.draw_commands,
+            material_loader: &mut self.material_loader,
+            fonts: &self.fonts
+        }.into();
+
+        self.area.draw_hud(&mut ctx);
+        self.new_spawner.draw(&mut ctx);
+
+
+
+        self.draw_commands.render(&mut vec![], &self.textures, None, &self.fonts, &self.material_loader).await;
+        self.draw_commands.clear();
+    }
 
     pub async fn draw(&mut self) {
 
@@ -669,10 +695,16 @@ impl AreaEditor {
             
         }
 
+       
+
         // need to move everything over to the new drawing system eventually!
-        self.draw_commands.render(&mut vec![], &self.textures, &camera, &self.fonts, &self.material_loader).await;
+        self.draw_commands.render(&mut vec![], &self.textures, Some(&camera), &self.fonts, &self.material_loader).await;
 
         self.draw_commands.clear();
+
+
+
+        
 
         self.draw_cursor();
         self.draw_clip_points();
@@ -683,12 +715,17 @@ impl AreaEditor {
         self.step_space();
 
         set_default_camera();
+
+        self.draw_hud().await;
+
+        
+
         self.ui.draw(&self.textures);
         self.layer_toggle_ui.draw(&self.fonts, &self.textures);
         self.draw_context_menus();
-        if self.current_mode() == EditorMode::PrefabPlacement {
-            self.spawner.draw_menu(&self.camera_rect, &mut self.textures, self.cursor).await;
-        }
+        // if self.current_mode() == EditorMode::PrefabPlacement {
+        //     self.spawner.draw_menu(&self.camera_rect, &mut self.textures, self.cursor).await;
+        // }
         self.draw_selected_mode();
         self.draw_coords(self.cursor);
 
@@ -976,6 +1013,7 @@ impl AreaEditor {
         self.update_input_context();
         self.ui.update(&mut EditorUITickContext { selected_mode: &mut self.selected_mode, input_context: self.input_context, simulate_space: &mut self.simulate_space });
         self.layer_toggle_ui.update(self.draw_commands.get_layers());
+        self.new_spawner.tick(&mut self.area);
         self.editor_mode_tick();
         self.update_cursor();
         self.change_mode();
@@ -1002,7 +1040,8 @@ impl AreaEditor {
                     RigidBodyVelocity::zero(),
                     &mut self.area.space, 
                     &self.textures, 
-                    20.
+                    20.,
+                    2
                 )
             );
         }

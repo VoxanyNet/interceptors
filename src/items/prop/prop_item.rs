@@ -62,13 +62,14 @@ impl Item for SimplePropItem {
         &self, 
         ctx: &mut TickContext,
         size: f32,
+        layer: u32,
         draw_pos: macroquad::prelude::Vec2,
         color: Option<macroquad::prelude::Color>,
         rotation: f32
     ) {
 
         let texture_path = &self.get_preview_texture();
-        draw_preview(ctx, size, draw_pos, color, rotation, texture_path, 1);
+        draw_preview(ctx, size, draw_pos, color, rotation, texture_path, layer);
     }
 
     fn same(&self, other: &dyn Item) -> bool {

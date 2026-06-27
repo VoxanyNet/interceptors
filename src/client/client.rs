@@ -3,7 +3,7 @@ use std::{collections::HashMap, process::exit};
 use glamx::Pose2;
 use image::codecs::webp;
 use interceptors_lib::{Assets, ClearBackgroundParameters, ClientIO, ClientId, ClientTickContext, DrawCommand, DrawCommands, DrawTextParameters, Owner, Prefabs, SetCameraParameters, TickContext, area::Area, base_prop::BaseProp, bullet_trail::BulletTrail, button::Button, dissolved_pixel::DissolvedPixel, dropped_item::DroppedItem, enemy::Enemy, font_loader::FontLoader, get_intersections, material_loader::MaterialLoader, player::{ItemSlot, Player}, screen_shake::ScreenShakeParameters, sound_loader::SoundLoader, texture_loader::ClientTextureLoader, updates::{NetworkPacket, Ping}, world::World};
-use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_released, is_mouse_button_down, is_mouse_button_released, show_mouse}, math::{Rect, Vec2, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, text::draw_text, texture::{DrawTextureParams, RenderTarget, draw_texture_ex, render_target}, time::draw_fps, window::{clear_background, next_frame, screen_height, screen_width}};
+use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_released, is_mouse_button_down, is_mouse_button_released, show_mouse}, math::{Rect, Vec2, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, text::draw_text, texture::{DrawTextureParams, RenderTarget, draw_texture_ex, render_target}, time::draw_fps, ui::Drag::No, window::{clear_background, next_frame, screen_height, screen_width}};
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::{ColliderBuilder, SharedShape}};
 
 use crate::{shaders::{CRT_FRAGMENT_SHADER, CRT_VERTEX_SHADER}};
@@ -890,7 +890,7 @@ impl Client {
 
         
         let then = web_time::Instant::now();
-        self.draw_commands.render(&mut self.debug_strings, &self.textures, &self.camera, &self.fonts, &self.material_loader).await;
+        self.draw_commands.render(&mut self.debug_strings, &self.textures, Some(&self.camera), &self.fonts, &self.material_loader).await;
         let render_time = then.elapsed();
 
         let then = web_time::Instant::now();
@@ -910,6 +910,9 @@ impl Client {
 
         let then = web_time::Instant::now();
         gl_use_default_material();
+
+        self.draw_commands.clear();
+
         self.debug_strings.push(format!("Use default material: {:?}", then.elapsed()));
 
         let mut ctx: TickContext = TickContext::Client(
@@ -931,7 +934,10 @@ impl Client {
             }
         ).into();
         let then = web_time::Instant::now();
+
         self.world.draw_hud(&mut ctx);
+
+        self.draw_commands.render(&mut self.debug_strings, &self.textures, None, &self.fonts, &self.material_loader).await;
         self.debug_strings.push(format!("Draw hud: {:?}", then.elapsed()));
         // hud stuff needs to be here for now and use the native draw functions until i add a draw_hud function
         draw_fps();
@@ -950,11 +956,6 @@ impl Client {
         let then = web_time::Instant::now();
         next_frame().await;
         self.debug_strings.push(format!("next_frame: {:?}", then.elapsed()));
-
-
-
-
-
 
     }
 

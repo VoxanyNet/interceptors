@@ -924,7 +924,7 @@ impl DrawCommands {
         &mut self, 
         debug_strings: &mut Vec<String>,
         textures: &ClientTextureLoader, 
-        default_camera: &Camera2D,
+        default_camera: Option<&Camera2D>,
         fonts: &FontLoader,
         materials: &MaterialLoader
     ) {
@@ -1030,7 +1030,13 @@ impl DrawCommands {
                     },
                     DrawCommand::ResetToDefaultCamera => {
                         let then = web_time::Instant::now();
-                        set_camera(default_camera);
+
+                        if let Some(default_camera) = default_camera {
+                            set_camera(default_camera);
+                        } else {
+                            set_default_camera();
+                        }
+                        
                         reset_to_default_camera_duration += then.elapsed();
                     },
                     DrawCommand::DrawLine(params) => {
@@ -1604,11 +1610,11 @@ pub struct DrawLineParameters {
 }
 #[derive(Debug)]
 pub struct DrawRectangleParameters {
-    position: Vec2,
-    size: Vec2,
-    offset: Option<Vec2>,
-    rotation: Option<f32>,
-    color: Option<Color>
+    pub position: Vec2,
+    pub size: Vec2,
+    pub offset: Option<Vec2>,
+    pub rotation: Option<f32>,
+    pub color: Option<Color>
 }
 #[derive(Debug, Default)]
 pub struct DrawTextParameters {

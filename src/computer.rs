@@ -74,8 +74,8 @@ pub struct StoreItem {
 }
 
 impl StoreItem {
-    pub fn draw(&self, ctx: &mut TickContext, size: f32, draw_pos: Vec2, color: Option<Color>, rotation: f32) {
-        self.item.draw_preview(ctx, size, draw_pos, color, rotation);
+    pub fn draw(&self, ctx: &mut TickContext, size: f32, layer: u32, draw_pos: Vec2, color: Option<Color>, rotation: f32) {
+        self.item.draw_preview(ctx, size, layer, draw_pos, color, rotation);
     }
 
 }
@@ -242,6 +242,7 @@ impl StoreCategory {
             item.draw(
                 ctx,
                 36., 
+                1,
                 draw_pos, 
                 Some(color),
                 0.

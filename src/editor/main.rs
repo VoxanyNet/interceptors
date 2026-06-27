@@ -15,6 +15,7 @@ pub mod editor_mode_select_ui;
 pub mod editor_ui_tick_context;
 pub mod layer_toggle_ui;
 pub mod spawnable_props;
+pub mod new_spawner;
 
 #[cfg(feature = "dhat-heap")]
 #[global_allocator]

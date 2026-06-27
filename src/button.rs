@@ -8,6 +8,7 @@ use crate::texture_loader::ClientTextureLoader;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Button {
     pub hovered: bool,
+    pub newly_hovered: bool,
     pub down: bool,
     pub released: bool,
     pub rect: Rect,
@@ -19,6 +20,7 @@ impl Button {
     pub fn new(rect: Rect, image:Option<PathBuf>) -> Self {
         Self {
             hovered: false,
+            newly_hovered: false,
             down: false,
             released: false,
             rect,
@@ -51,6 +53,13 @@ impl Button {
         if self.rect.contains(
             mouse_pos
         ) {
+
+            self.newly_hovered = false;
+            
+            if self.hovered == false {
+                self.newly_hovered = true;
+            }
+
             self.hovered = true;
 
             if is_mouse_button_down(macroquad::input::MouseButton::Left) {
