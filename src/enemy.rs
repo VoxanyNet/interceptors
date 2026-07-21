@@ -5,7 +5,7 @@ use macroquad::{color::{BLACK, GREEN}, math::Vec2, shapes::{draw_rectangle, draw
 use rapier2d::{parry::query::Ray, prelude::{ColliderHandle, Group, ImpulseJointHandle, InteractionGroups, QueryFilter, RevoluteJointBuilder, RigidBodyVelocity}};
 use serde::{Deserialize, Serialize};
 
-use crate::{ClientTickContext, Owner, TickContext, angle_weapon_to_mouse, area::{self, AreaContext, AreaId}, base_prop::BaseProp, body_part::BodyPart, bullet_trail::BulletTrail, collider_groups::{BODY_PART_GROUP, DETACHED_BODY_PART_GROUP}, dissolved_pixel::DissolvedPixel, drawable::{DrawContext, Drawable}, get_angle_between_rapier_points, items::{Item, item_save::ItemSave}, player::{Facing, Player, PlayerId}, prop::Prop, rapier_to_macroquad, space::Space, updates::NetworkPacket, uuid_u64, weapons::{bullet_impact_data::BulletImpactData, weapon::weapon::WeaponOwner, weapon_fire_context::WeaponFireContext, weapon_type_save::WeaponTypeSave}};
+use crate::{ClientTickContext, Owner, TextureLoader, TickContext, angle_weapon_to_mouse, area::{self, AreaContext, AreaId}, base_prop::BaseProp, body_part::BodyPart, bullet_trail::BulletTrail, collider_groups::{BODY_PART_GROUP, DETACHED_BODY_PART_GROUP}, dissolved_pixel::DissolvedPixel, drawable::{DrawContext, Drawable}, get_angle_between_rapier_points, items::{Item, item_save::ItemSave}, player::{Facing, Player, PlayerId}, prop::Prop, rapier_to_macroquad, space::Space, updates::NetworkPacket, uuid_u64, weapons::{bullet_impact_data::BulletImpactData, weapon::weapon::WeaponOwner, weapon_fire_context::WeaponFireContext, weapon_type_save::WeaponTypeSave}};
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
 pub struct EnemyId {
@@ -279,7 +279,8 @@ impl Enemy {
         position: glamx::Pose2, 
         owner: Owner, 
         space: &mut Space, 
-        weapon: Option<Box<dyn Item>>
+        weapon: Option<Box<dyn Item>>,
+        textures: TextureLoader,
     ) -> Self {
 
         let head = BodyPart::new(
@@ -289,7 +290,9 @@ impl Enemy {
             position, 
             space, 
             owner.clone(),
-            macroquad::math::Vec2::new(30., 28.)
+            textures.clone(),
+            2,
+            30.
         );
 
         let body = BodyPart::new(
@@ -299,7 +302,9 @@ impl Enemy {
             position, 
             space, 
             owner.clone(),
-            Vec2::new(22., 19.)
+            textures.clone(),
+            2,
+            22.
         );
 
 
@@ -342,9 +347,9 @@ impl Enemy {
         enemy
     }
 
-    pub fn from_save(save: EnemySave, space: &mut Space) -> Self {
+    pub fn from_save(save: EnemySave, space: &mut Space, textures: TextureLoader<'_>) -> Self {
 
-        let mut enemy = Self::new(save.pos, save.owner, space, None);
+        let mut enemy = Self::new(save.pos, save.owner, space, None, textures);
         
         enemy.id = save.id;
 

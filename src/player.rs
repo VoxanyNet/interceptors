@@ -3,7 +3,7 @@ use std::{collections::HashMap, f32::consts::PI, mem::{swap, take}, path::PathBu
 
 use cs_utils::drain_filter;
 use glamx::{Pose2, Vec2, vec2};
-use macroquad::{camera::Camera2D, color::{BLACK, WHITE}, input::{KeyCode, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_released, mouse_position, mouse_wheel}, math::{self}, shapes::draw_rectangle, text::{TextParams, draw_text, draw_text_ex}, ui::Drag::No, window::{screen_height, screen_width}};
+use macroquad::{camera::Camera2D, color::{BLACK, WHITE}, input::{KeyCode, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_released, mouse_position, mouse_wheel}, math::{self}, shapes::draw_rectangle, text::{self, TextParams, draw_text, draw_text_ex}, ui::Drag::No, window::{screen_height, screen_width}};
 use rapier2d::{parry::query::Ray, prelude::{ImpulseJointHandle, QueryFilter, RevoluteJointBuilder, RigidBody, RigidBodyVelocity}};
 use serde::{Deserialize, Serialize};
 
@@ -62,11 +62,13 @@ pub struct Player {
     pub current_camera_width: f32,
     pub id: PlayerId,
     pub health: i32,
+    pub ears: BodyPart,
     pub head: BodyPart,
     pub body: BodyPart,
     max_speed: Vec2,
     pub owner: Owner,
     previous_velocity: RigidBodyVelocity<f32>,
+    ear_joint_handle: Option<ImpulseJointHandle>,
     head_joint_handle: Option<ImpulseJointHandle>,
     pub facing: Facing,
     cursor_pos_rapier: glamx::Vec2,
@@ -84,6 +86,7 @@ pub struct Player {
     pub despawn: bool,
     pub move_right_toggle: bool,
     pub move_left_toggle: bool,
+
 }
 
 impl Player {
@@ -93,6 +96,7 @@ impl Player {
     }
 
     pub fn despawn_callback(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext) {
+        self.ears.despawn(area_context.space);
         self.head.despawn(area_context.space);
         self.body.despawn(area_context.space);
 
@@ -144,6 +148,7 @@ impl Player {
         let player_context = &mut PlayerContext {
             id: &mut self.id,
             health: &mut self.health,
+            ears: &mut self.ears,
             head: &mut self.head,
             body: &mut self.body,
             max_speed: &mut self.max_speed,
@@ -398,6 +403,8 @@ impl Player {
             y: screen_height() / ctx.camera_rect.h,
         };
 
+        
+
         let mouse_pos = mouse_world_pos(&ctx.camera_rect);
 
 
@@ -436,9 +443,15 @@ impl Player {
         ctx.camera_rect.x += delta.x / 10.;
         ctx.camera_rect.y += delta.y / 10.;
 
+
+
         let ratio = screen_height() / screen_width();
         ctx.camera_rect.w = self.current_camera_width;
         ctx.camera_rect.h = ctx.camera_rect.w * ratio;
+
+        ctx.camera_rect.x = ctx.camera_rect.x as i32 as f32;
+        ctx.camera_rect.y = ctx.camera_rect.y as i32 as f32;
+
 
         // camera cannot go below (above) this value
         //ctx.camera_rect.y = ctx.camera_rect.y.min(360.)
@@ -462,29 +475,71 @@ impl Player {
         self.cursor_pos_rapier = pos;
     }
 
-    pub fn new(pos: Pose2, space: &mut Space, owner: Owner) -> Self {
+    pub fn new(
+        pos: Pose2, 
+        space: &mut Space, 
+        owner: Owner,
+        textures: TextureLoader
+    ) -> Self {
+
+        let ears = BodyPart::new(
+            PathBuf::from_str("assets/robo/ears.png").unwrap(), 
+            2, 
+            100., 
+            pos, 
+            space, 
+            owner, 
+            textures.clone(), 
+            2, 
+            22.
+        );
+
         let head = BodyPart::new(
-            PathBuf::from_str("assets/cat/head.png").unwrap(),
+            PathBuf::from_str("assets/robo/head.png").unwrap(),
             2,
             100.,
             pos,
             space,
             owner,
-            macroquad::math::Vec2::new(30., 28.)
+            textures.clone(),
+            1,
+            22.
         );
 
-        let body = BodyPart::new(PathBuf::from_str("assets/cat/body.png").unwrap(), 2, 1000., pos, space, owner, macroquad::math::Vec2::new(22., 19.));
+        let body = BodyPart::new(
+            PathBuf::from_str("assets/newcat/body.png").unwrap(), 
+            2, 
+            1000., 
+            pos, 
+            space, 
+            owner, 
+            textures,
+            2,
+            22.
+        );
 
         // lock the rotation of the body
         space.rigid_body_set.get_mut(body.body_handle).unwrap().lock_rotations(true, true);
 
+        // joint the ears to the head
+        let ear_joint = space.impulse_joint_set.insert(
+            head.body_handle, 
+            ears.body_handle, 
+            RevoluteJointBuilder::new()
+                .local_anchor1(vec2(0., 0.))
+                .local_anchor2(vec2(-40., 0.))
+                .contacts_enabled(false)
+                .build(), 
+            true
+        );
+
         // joint the head to the body
-        let joint = space.impulse_joint_set.insert(
+        let head_joint = space.impulse_joint_set.insert(
             body.body_handle,
             head.body_handle,
             RevoluteJointBuilder::new()
                 .local_anchor1(vec2(0., 0.))
-                .local_anchor2(vec2(0., -30.))
+                .local_anchor2(vec2(0., -40.))
                 .limits([-0.4, 0.4])
                 .contacts_enabled(false)
             .build(),
@@ -497,11 +552,13 @@ impl Player {
         Self {
             id: PlayerId::new(),
             health: 100,
+            ears,
             head,
             body,
             owner,
             previous_velocity: RigidBodyVelocity::zero(),
-            head_joint_handle: Some(joint),
+            ear_joint_handle: Some(ear_joint),
+            head_joint_handle: Some(head_joint),
             facing: Facing::Right,
             cursor_pos_rapier: Vec2::ZERO,
             previous_cursor_pos: Vec2::ZERO,
@@ -608,6 +665,7 @@ impl Player {
         let player_context = PlayerContext {
             id: &mut self.id,
             health: &mut self.health,
+            ears: &mut self.ears,
             head: &mut self.head,
             body: &mut self.body,
             max_speed: &mut self.max_speed,
@@ -818,6 +876,7 @@ impl Player {
                     let player_context = &mut PlayerContext {
                         id: &mut self.id,
                         health: &mut self.health,
+                        ears: &mut self.ears,
                         head: &mut self.head,
                         body: &mut self.body,
                         max_speed: &mut self.max_speed,
@@ -864,7 +923,7 @@ impl Player {
         let current_velocity = area_context.space.rigid_body_set.get(self.body.body_handle).unwrap().vels().clone();
 
         self.angle_weapon_to_mouse(area_context.space);
-        //self.angle_head_to_mouse(area_context.space);
+        self.angle_head_to_mouse(area_context.space);
 
         self.materialize_tiles(area_context.space, area_context.tiles);
         
@@ -925,7 +984,10 @@ impl Player {
             return;
         }
 
-        head_joint.data.as_revolute_mut().unwrap().set_motor_position(target_angle, 300., 0.);
+        head_joint.data
+            .as_revolute_mut()
+            .unwrap()
+            .set_motor_position(target_angle, 300., 100.);
 
     }
 
@@ -1232,8 +1294,10 @@ impl Player {
             self.control_mkb(ctx, area_context);
             self.move_camera(ctx, area_context);
             self.face_towards_mouse(ctx, area_context);
-        }
+            
+        }   
 
+        self.angle_head_to_mouse(area_context.space);
         self.own_nearby_props(area_context, ctx);
         self.use_item(ctx, area_context);
         self.send_position_network_update(ctx, area_context.space, *area_context.id);
@@ -1246,7 +1310,7 @@ impl Player {
 
 
     pub fn from_save(save: PlayerSave, space: &mut Space, textures: TextureLoader) -> Self {
-        let mut player = Self::new(save.pos, space, save.owner);
+        let mut player = Self::new(save.pos, space, save.owner, textures.clone());
 
         for (index, item_slot) in save.items.iter().enumerate() {
             player.inventory.items[index] = match item_slot {
@@ -1293,8 +1357,10 @@ impl Player {
             Facing::Left => true,
         };
 
+        self.ears.draw(ctx, space, flip_x);
         self.body.draw(ctx, space, flip_x);
         self.head.draw(ctx, space, flip_x);
+        
 
         self.draw_selected_item(ctx, space);
         self.draw_inventory(ctx, space);
@@ -1334,6 +1400,7 @@ impl Player {
 pub struct PlayerContext<'a> {
     pub id: &'a mut PlayerId,
     pub health: &'a mut i32,
+    pub ears: &'a mut BodyPart,
     pub head: &'a mut BodyPart,
     pub body: &'a mut BodyPart,
     max_speed: &'a mut Vec2,

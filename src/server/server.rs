@@ -559,7 +559,7 @@ pub fn handle_new_client(&mut self, new_client: ClientId) {
                         }
                     ).unwrap();
 
-                    let enemy = Enemy::from_save(update.enemy.clone(), &mut area.space);
+                    let enemy = Enemy::from_save(update.enemy.clone(), &mut area.space, (&self.assets.textures).into());
                     area.enemies.push(enemy);
 
                     self.network_io.send_all_except(network_packet, client_id);

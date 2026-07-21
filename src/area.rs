@@ -640,7 +640,8 @@ impl Area {
                 0.
             ), 
             &mut self.space, 
-            Owner::ClientId(*ctx.client_id)
+            Owner::ClientId(*ctx.client_id),
+            ctx.textures.into(),
         );
 
         ctx.network_io.send_network_packet(
@@ -704,7 +705,8 @@ impl Area {
             ), 
             crate::Owner::Server, 
             &mut self.space, 
-            None
+            None,
+            ctx.textures.into()
         );
 
         ctx.network_io.send_network_packet(crate::updates::NetworkPacket::NewEnemyUpdate(
@@ -732,7 +734,8 @@ impl Area {
                         0.
                     ), 
                     &mut self.space, 
-                    Owner::ClientId(*ctx.client_id)
+                    Owner::ClientId(*ctx.client_id),
+                    ctx.textures.into()
                 );
             
                 ctx.network_io.send_network_packet(
@@ -820,8 +823,8 @@ impl Area {
                     ), 
                     crate::Owner::Server, 
                     &mut self.space, 
-                    None
-                
+                    None,
+                    ctx.textures.into()
                 );
 
                 ctx.network_io.send_network_packet(
@@ -1152,7 +1155,7 @@ impl Area {
 
         for enemy_save in save.enemies {
             enemies.push(
-                Enemy::from_save(enemy_save, &mut space)
+                Enemy::from_save(enemy_save, &mut space, textures.clone())
             );
         }
 
@@ -1183,7 +1186,7 @@ impl Area {
 
         let computer = match save.computer_pos {
             Some(computer_pos) => {
-                Some(Computer::new(prefabs, &mut space, computer_pos, textures))
+                Some(Computer::new(prefabs, &mut space, computer_pos, textures.clone()))
             },
             None => None,
         };

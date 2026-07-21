@@ -25,6 +25,7 @@ fn window_conf() -> Conf {
         window_resizable: true,
         fullscreen: false,
         platform: Platform::default(),
+        sample_count: 5,
         ..Default::default()
     };
     //conf.platform.swap_interval = Some(0); // disable vsync
@@ -55,7 +56,7 @@ async fn main() {
     }
 
     let assets = load_assets().await;
-    let mut main_menu = MainMenu::new(assets.clone()).await;
+    //let mut main_menu = MainMenu::new(assets.clone()).await;
 
     show_mouse(false);
 
@@ -63,18 +64,16 @@ async fn main() {
 
     client.run().await;
 
-    return;
+    // match main_menu.run().await {
+    //     MainMenuResult::Quit => {
+    //         request_quit();
+    //     },
+    //     MainMenuResult::Connect => {
+    //         let mut client = Client::connect(assets).await;
 
-    match main_menu.run().await {
-        MainMenuResult::Quit => {
-            request_quit();
-        },
-        MainMenuResult::Connect => {
-            let mut client = Client::connect(assets).await;
-
-            client.run().await;
-        },
-    }
+    //         client.run().await;
+    //     },
+    // }
 
 
 }

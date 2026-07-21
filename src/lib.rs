@@ -1515,7 +1515,14 @@ pub async fn load_assets() -> Assets {
 
     let mut asset_count = 0;
 
+    let asset_load_start = web_time::Instant::now();
+
+    let mut asset_load_times: HashMap<String, f32> = Default::default();
+
+
     for asset in ASSETS.find(glob).unwrap() {
+
+        let then = web_time::Instant::now();
 
 
         let path = PathBuf::from("assets/").join(asset.path().to_path_buf());
@@ -1535,9 +1542,12 @@ pub async fn load_assets() -> Assets {
             #[cfg(not(feature = "no-sound"))]
             sounds.load(path.clone(), data).await;
 
+
             #[cfg(feature = "no-sound")] {
+
                 let silent = include_bytes!("../assets/sounds/debug_silent.wav");
                 sounds.load(path.clone(), silent).await;
+       
             }
             
             
@@ -1549,11 +1559,13 @@ pub async fn load_assets() -> Assets {
             sounds.load(path.clone(), data).await;
 
             #[cfg(feature = "no-sound")] {
+             
                 let silent = include_bytes!("../assets/sounds/debug_silent.wav");
                 sounds.load(path.clone(), silent).await;
+               
             }
         }
-
+        
         if path.extension().unwrap() == "png" {
             textures.load(path.clone(), data); 
         }
@@ -1561,12 +1573,23 @@ pub async fn load_assets() -> Assets {
         if path.extension().unwrap() == "ttf" {
             fonts.load(path.clone(), data);
         }
+
+        asset_load_times.insert(path.to_str().unwrap().to_string(), then.elapsed().as_secs_f32());
         
 
         
     }
 
-    log::info!("Finished loading {} assets", asset_count);
+
+
+    log::info!("Finished loading {} assets in {:?}", asset_count, asset_load_start.elapsed());
+
+    let asset_load_times_json = serde_json::to_string_pretty(&asset_load_times).unwrap();
+
+    log::debug!("{}", asset_load_times_json);
+
+    
+
     
 
     Assets {
@@ -1583,6 +1606,22 @@ pub async fn load_assets() -> Assets {
 pub enum TextureLoader<'a> {
     Client(&'a ClientTextureLoader),
     Server(&'a ServerTextureLoader)
+}
+
+impl<'a> TextureLoader<'a> {
+    pub fn texture_size(&self, texture_path: &PathBuf) -> Vec2 {
+        match self {
+            TextureLoader::Client(client_texture_loader) => {
+                client_texture_loader.get(texture_path).size()
+            },
+            TextureLoader::Server(server_texture_loader) => {
+
+                let texture = server_texture_loader.get(texture_path);
+
+                Vec2::new(texture.width() as f32, texture.height() as f32)
+            },
+        }
+    }
 }
 #[derive(Debug)]
 pub struct DrawTextureParameters {

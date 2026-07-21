@@ -2,13 +2,14 @@ use std::path::PathBuf;
 
 use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle};
 
-use crate::{Owner, TickContext, draw_texture_onto_physics_body, space::Space, texture_loader::ClientTextureLoader};
+use crate::{Owner, TextureLoader, TickContext, draw_texture_onto_physics_body, space::Space, texture_loader::ClientTextureLoader};
 
 #[derive(Debug, Clone)]
 pub struct BodyPart {
     pub collider_handle: ColliderHandle,
     pub body_handle: RigidBodyHandle,
     sprite_path: PathBuf,
+    pub layer: u32,
     scale: u16, 
     owner: Owner,
 }
@@ -26,7 +27,9 @@ impl BodyPart {
         pos: glamx::Pose2,
         space: &mut Space,
         owner: Owner,
-        texture_size: macroquad::math::Vec2
+        textures: TextureLoader,
+        layer: u32,
+        x_size: f32
     ) -> Self {
 
         let rigid_body_handle = space.rigid_body_set.insert(
@@ -38,10 +41,16 @@ impl BodyPart {
                 .build()
         );
 
+        let texture_size = textures.texture_size(&sprite_path);
+
+        let ratio = texture_size.y / texture_size.x;
+
+        let y_size = x_size * ratio;
+
         let collider_handle = space.collider_set.insert_with_parent(
             ColliderBuilder::cuboid(
-                (texture_size.x / 2.) * scale as f32,
-                (texture_size.y / 2.) * scale as f32
+                (x_size / 2.) * scale as f32,
+                (y_size / 2.) * scale as f32
             )
                 .mass(mass), 
             rigid_body_handle, 
@@ -54,6 +63,7 @@ impl BodyPart {
             sprite_path: sprite_path,
             scale,
             owner,
+            layer
         }
 
     }
@@ -66,7 +76,7 @@ impl BodyPart {
     ) {
         draw_texture_onto_physics_body(
             ctx,
-            1,
+            self.layer,
             self.body_handle, 
             self.collider_handle, 
             &space, 

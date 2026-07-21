@@ -34,7 +34,9 @@ pub struct Client {
     test_button: Button,
     material_loader: MaterialLoader,
     draw_commands: DrawCommands,
-    debug_strings: Vec<String>
+    debug_strings: Vec<String>,
+    last_tick_resolution: (f32, f32),
+    resolution_changed: bool
 }
 
 impl Client {
@@ -103,7 +105,9 @@ impl Client {
             )
         );
 
-        let world_render_target = render_target(1280, 720);
+        
+
+        let world_render_target = render_target(1250 / 2, 500 / 2);
 
         world_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
 
@@ -172,6 +176,8 @@ impl Client {
             test_button,
             material_loader: assets.material_loader,
             last_network_flush: web_time::Instant::now(),
+            last_tick_resolution: (screen_width(), screen_height()),
+            resolution_changed: false
         }
 
 
@@ -184,8 +190,6 @@ impl Client {
 
 
         loop {
-
-            
 
         
             self.tick();
@@ -595,7 +599,7 @@ impl Client {
                     ).unwrap();
 
 
-                    let enemy = Enemy::from_save(update.enemy, &mut area.space);
+                    let enemy = Enemy::from_save(update.enemy, &mut area.space, (&self.textures).into());
 
                     area.enemies.push(enemy);
                 }
@@ -698,8 +702,47 @@ impl Client {
         // }
     }
 
+    fn update_world_render_target(&mut self) {
+
+        
+        if self.resolution_changed {
+
+            // log::debug!("Updating world render target");
+
+            // let ratio = screen_width() / screen_height();
+
+            // let width = 300. * ratio;
+
+            let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
+
+            // log::debug!("{}, {}", new_render_target.texture.width(), new_render_target.texture.height());
+
+            new_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
+            self.render_target = new_render_target.clone();
+            
+            self.camera.render_target = Some(new_render_target);
+            
+        }
+    }
+
+    fn check_for_resolution_change(&mut self) {
+
+        let current_tick_resolution = (screen_width(), screen_height());
+
+        if self.last_tick_resolution != current_tick_resolution {
+            self.resolution_changed = true;
+        } else {
+            self.resolution_changed = false;
+        }
+
+        self.last_tick_resolution = current_tick_resolution;
+    }
+
     pub fn tick(&mut self) {
 
+        self.check_for_resolution_change();
+
+        self.update_world_render_target();
 
         if is_mouse_button_released(macroquad::input::MouseButton::Left) {
             println!("Left Mouse button released");
