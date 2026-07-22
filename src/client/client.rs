@@ -107,14 +107,14 @@ impl Client {
 
         
 
-        let world_render_target = render_target(1250 / 2, 500 / 2);
+        let world_render_target = render_target(screen_width() as u32, screen_height() as u32);
 
         world_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
 
         let material = load_material(
             ShaderSource::Glsl {
                 vertex: CRT_VERTEX_SHADER,
-                fragment: CRT_FRAGMENT_SHADER,
+                fragment: CRT_FRAGMENT_SHADER,                                                                                                                                                                                                                                                                                                    
             },
             Default::default(),
         ).unwrap();
@@ -150,6 +150,7 @@ impl Client {
         }, None);
 
         log::debug!("Connected to server!");
+        log::debug!("Among us in real life");
         Self {
             debug_strings: Vec::new(),
             draw_commands: DrawCommands::new(),
@@ -982,19 +983,21 @@ impl Client {
 
         self.draw_commands.render(&mut self.debug_strings, &self.textures, None, &self.fonts, &self.material_loader).await;
         self.debug_strings.push(format!("Draw hud: {:?}", then.elapsed()));
+
+
         // hud stuff needs to be here for now and use the native draw functions until i add a draw_hud function
         draw_fps();
 
         for (i, debug_string) in self.debug_strings.iter().enumerate() {
-            draw_text(debug_string, 0., 180. + (i * 20) as f32, 20., WHITE);
+            draw_text(debug_string, 0., 80. + (i * 20) as f32, 20., WHITE);
         }
         self.debug_strings.clear();
 
-        draw_text(&format!("Ping: {:?}", self.latency), 0., 80., 20., WHITE);
-        //self.draw_memory_usage();
-        draw_text(&format!("Draw world: {:?}", draw_commands_time), 0., 120., 20., WHITE);
-        draw_text(&format!("Render time: {:?}", render_time), 0., 140., 20., WHITE);
-        draw_text(&format!("Last tick time: {:?}", self.last_tick_duration), 0., 160., 20., WHITE);
+        // draw_text(&format!("Ping: {:?}", self.latency), 0., 80., 20., WHITE);
+        // //self.draw_memory_usage();
+        // draw_text(&format!("Draw world: {:?}", draw_commands_time), 0., 120., 20., WHITE);
+        // draw_text(&format!("Render time: {:?}", render_time), 0., 140., 20., WHITE);
+        // draw_text(&format!("Last tick time: {:?}", self.last_tick_duration), 0., 160., 20., WHITE);
 
         let then = web_time::Instant::now();
         next_frame().await;

@@ -94,6 +94,8 @@ impl Area {
         self.space.step(ctx.last_tick_duration());
         if let TickContext::Client(ctx) = ctx {
             ctx.debug_strings.push(format!("Space tick: {:?}", then.elapsed()));
+            ctx.debug_strings.push(format!("Prop count: {:?}", self.props.len()));
+            ctx.debug_strings.push(format!("Dissolved pixels: {}", self.dissolved_pixels.len()));
         }
 
         if let TickContext::Client(ctx) = ctx {

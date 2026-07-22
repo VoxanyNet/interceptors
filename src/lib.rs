@@ -933,17 +933,41 @@ impl DrawCommands {
         let layers = self.get_layers();
         
         let mut draw_texture_direct_duration  = web_time::Duration::ZERO;
+        let mut draw_texture_direct_count = 0;
+
         let mut set_material_texture_duration  = web_time::Duration::ZERO;
+        let mut set_material_texture = 0;
+
         let mut draw_texture_duration  = web_time::Duration::ZERO;
+        let mut draw_texture_count = 0;
+
         let mut set_camera_duration  = web_time::Duration::ZERO;
+        let mut set_camera_count = 0;
+
         let mut clear_background_duration   = web_time::Duration::ZERO;
+        let mut clear_background_count = 0;
+        
         let mut draw_rectangle_duration  = web_time::Duration::ZERO;
+        let mut draw_rectangle_count = 0;
+
         let mut reset_to_default_camera_duration  = web_time::Duration::ZERO;
+        let mut reset_to_default_count = 0;
+
         let mut draw_line_duration  = web_time::Duration::ZERO;
+        let mut draw_line_count = 0;
+
         let mut draw_text_duration  = web_time::Duration::ZERO;
+        let mut draw_text_count = 0;
+
         let mut use_material_duration  = web_time::Duration::ZERO;
+        let mut use_material_count = 0;
+
         let mut use_default_material_duration  = web_time::Duration::ZERO;
+        let mut use_default_material_count = 0;
+
         let mut flush_duration = web_time::Duration::ZERO;
+        let mut flush_count = 0;
+
 
 
         for layer in layers {
@@ -951,6 +975,19 @@ impl DrawCommands {
             let commands = self.commands.get(&layer).unwrap();
 
             for command in commands {
+
+                // match command {
+                //     DrawCommand::DrawTexture(command) => {
+                //         log::debug!("{:?}", command);
+                //     },
+                //     DrawCommand::UseMaterial(command) => {
+                //         log::debug!("{:?}", command);
+                //     }
+                //     DrawCommand::SetMaterialTexture(command) => {
+                //         log::debug!("{:?}", command)
+                //     }
+                //     _ => {}
+                // }
                 
                 
                 match command {
@@ -958,6 +995,7 @@ impl DrawCommands {
                         let then = web_time::Instant::now();
                         unsafe {get_internal_gl().flush();}
                         flush_duration += then.elapsed();
+                        flush_count += 1;
                     },
     
                     DrawCommand::DrawTextureDirect(params) => {
@@ -971,13 +1009,18 @@ impl DrawCommands {
                             params.params.clone()
                         );
                         draw_texture_direct_duration += then.elapsed();
+                        draw_texture_direct_count += 1;
+
                     }
                     DrawCommand::SetMaterialTexture(params) => {
                         let then = web_time::Instant::now();
                         
                         params.material.set_texture(&params.texture_name, params.texture.clone());
 
+                    
                         set_material_texture_duration += then.elapsed();
+                        set_material_texture += 1;
+
                     }
                     DrawCommand::DrawTexture(params) => {
                         
@@ -995,6 +1038,8 @@ impl DrawCommands {
                         );
 
                         draw_texture_duration += then.elapsed();
+                        draw_texture_count += 1;
+
                     },
                     DrawCommand::SetCamera(params) => {
                         let then = web_time::Instant::now();
@@ -1004,6 +1049,8 @@ impl DrawCommands {
                         set_camera(&camera);
 
                         set_camera_duration += then.elapsed();
+                        set_camera_count += 1;
+
 
                     },
                     DrawCommand::ClearBackground(params) => {
@@ -1011,6 +1058,8 @@ impl DrawCommands {
                         clear_background(params.color);
 
                         clear_background_duration += then.elapsed();
+                        clear_background_count += 1;
+
                     },
                     DrawCommand::DrawRectangle(params) => {
                         let then = web_time::Instant::now();
@@ -1027,6 +1076,8 @@ impl DrawCommands {
                         );
 
                         draw_rectangle_duration += then.elapsed();
+                        draw_rectangle_count += 1;
+
                     },
                     DrawCommand::ResetToDefaultCamera => {
                         let then = web_time::Instant::now();
@@ -1038,6 +1089,8 @@ impl DrawCommands {
                         }
                         
                         reset_to_default_camera_duration += then.elapsed();
+                        reset_to_default_count += 1;
+
                     },
                     DrawCommand::DrawLine(params) => {
                         let then = web_time::Instant::now();
@@ -1050,6 +1103,8 @@ impl DrawCommands {
                             params.color
                         );
                         draw_line_duration += then.elapsed();
+                        draw_line_count += 1;
+
                     },
                     DrawCommand::DrawText(params) => {
                         let then = web_time::Instant::now();
@@ -1076,6 +1131,8 @@ impl DrawCommands {
                         );
 
                         draw_text_duration += then.elapsed();
+                        draw_text_count += 1;
+
                     },
                     DrawCommand::UseMaterial(params) => {
                         let then = web_time::Instant::now();
@@ -1083,12 +1140,16 @@ impl DrawCommands {
                         gl_use_material(&params.material);
 
                         use_material_duration += then.elapsed();
+                        use_material_count += 1;
+
                     },
                     DrawCommand::UseDefaultMaterial => {
                         let then = web_time::Instant::now();
                         gl_use_default_material();
 
                         use_default_material_duration += then.elapsed();
+                        use_default_material_count += 1;
+
                     },
                 }
 
@@ -1098,48 +1159,49 @@ impl DrawCommands {
 
 
         debug_strings.push(
-            format!("Draw texture direct: {:?}", draw_texture_direct_duration)
+            format!("Draw texture direct: {:?}, {}", draw_texture_direct_duration, draw_texture_direct_count)
         );
         debug_strings.push(
-            format!("Set material texture: {:?}", set_material_texture_duration)
+            format!("Set material texture: {:?}, {}", set_material_texture_duration, set_material_texture)
         );
         debug_strings.push(
-            format!("Draw texture: {:?}", draw_texture_duration)
+            format!("Draw texture: {:?}, {}", draw_texture_duration, draw_texture_count)
         );
         debug_strings.push(
-            format!("Set camera: {:?}", set_camera_duration)
-        );
-
-        debug_strings.push(
-            format!("Clear background: {:?}", clear_background_duration)
+            format!("Set camera: {:?}, {}", set_camera_duration, set_camera_count)
         );
 
         debug_strings.push(
-            format!("Draw rectangle: {:?}", draw_rectangle_duration)
+            format!("Clear background: {:?}, {}", clear_background_duration, clear_background_count)
         );
 
         debug_strings.push(
-            format!("Reset to default camera: {:?}", reset_to_default_camera_duration)
+            format!("Draw rectangle: {:?}, {}", draw_rectangle_duration, draw_rectangle_count)
         );
 
         debug_strings.push(
-            format!("Draw line: {:?}", draw_line_duration)
+            format!("Reset to default camera: {:?}, {}", reset_to_default_camera_duration, reset_to_default_count)
         );
 
         debug_strings.push(
-            format!("Draw text: {:?}", draw_text_duration)
-        );
-        debug_strings.push(
-            format!("Use material: {:?}", use_material_duration)
+            format!("Draw line: {:?}, {}", draw_line_duration, draw_line_count)
         );
 
         debug_strings.push(
-            format!("Use default material: {:?}", use_default_material_duration)
+            format!("Draw text: {:?}, {}", draw_text_duration, draw_text_count)
+        );
+        debug_strings.push(
+            format!("Use material: {:?}, {}", use_material_duration, use_material_count)
+        );
+
+        debug_strings.push(
+            format!("Use default material: {:?}, {}", use_default_material_duration, use_default_material_count)
         );
         
         debug_strings.push(
-            format!("Flush: {:?}", flush_duration)
+            format!("Flush: {:?}, {}", flush_duration, flush_count)
         );
+
 
        
 

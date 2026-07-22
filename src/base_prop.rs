@@ -1128,6 +1128,8 @@ impl BaseProp {
             return
         }
 
+
+
         if self.mask.is_none() {
             
 
@@ -1175,7 +1177,10 @@ impl BaseProp {
 
         // POTENTIAL FIX 
         // in the set_camera function there is like a flush thing maybe that will fix it!
-    
+        
+        // if self.voxels_modified_last_tick == false {
+        //     return;
+        // }
 
         ctx.add_draw_command(
             self.layer, 
@@ -1186,6 +1191,17 @@ impl BaseProp {
                 }
             )
         );
+
+        if self.voxels_modified_last_tick == false {
+            ctx.add_draw_command(
+                self.layer, 
+                DrawCommand::ResetToDefaultCamera
+            );
+
+            return
+        }
+
+
     
 
         ctx.add_draw_command(
@@ -1198,8 +1214,16 @@ impl BaseProp {
         );
 
 
-
+        // if self.voxels_modified_last_tick == false {
+        //     ctx.add_draw_command(
+        //         self.layer, 
+        //         DrawCommand::ResetToDefaultCamera
+        //     );
+        // }
+        //log::debug!("{}", self.removed_voxels.len());
         for removed_voxel in &self.removed_voxels {
+
+            
 
             // THIS MASK TEXTURE IS SCALED ALONGSIDE THE REAL TEXTURE SO THE VOXEL SIZE NEEDS TO BE DIVIDED TO KEEP IT CONSTANT
             //log::debug!("drawing masked voxel at x: {}, y: {}", removed_voxel.x * 8, removed_voxel.y * 8);
@@ -1212,7 +1236,6 @@ impl BaseProp {
             // );
             
 
-            
             ctx.add_draw_command(
                 self.layer, 
                 DrawCommand::DrawRectangle(
