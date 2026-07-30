@@ -8,7 +8,7 @@ use macroquad::{audio::play_sound_once, camera::{Camera2D, set_camera}, color::{
 use rapier2d::prelude::{AxisMask, ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType, RigidBodyVelocity, SharedShape, VoxelData};
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIter};
-use crate::{ClearBackgroundParameters, ClientId, ClientTickContext, DrawCommand, DrawRectangleParameters, DrawTextureParameters, Owner, Prefabs, SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters, area::{self, Area, AreaContext, AreaId}, base_prop_save::BasePropSave, dissolved_pixel::DissolvedPixel, draw_preview, drawable::Drawable, editor_context_menu::{EditorContextMenu, EditorContextMenuData}, flood_fill, get_preview_resolution, material_loader::ExclusiveMaterialHandle, prop::Prop, prop_save::PropSave, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, updates::NetworkPacket, uuid_u64, weapons::bullet_impact_data::BulletImpactData};
+use crate::{ClearBackgroundParameters, ClientId, ClientTickContext, DrawCommand, DrawNormalParameters, DrawRectangleParameters, DrawTextureParameters, NormalsCommand, Owner, Prefabs, SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters, area::{self, Area, AreaContext, AreaId}, base_prop_save::BasePropSave, dissolved_pixel::DissolvedPixel, draw_preview, drawable::Drawable, editor_context_menu::{EditorContextMenu, EditorContextMenuData}, flood_fill, get_preview_resolution, material_loader::ExclusiveMaterialHandle, prop::Prop, prop_save::PropSave, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, updates::NetworkPacket, uuid_u64, weapons::bullet_impact_data::BulletImpactData};
 
 
 
@@ -94,7 +94,8 @@ pub struct BaseProp {
     pub sync_physics: bool,
     pub last_received_position_update: web_time::Instant,
     pub last_sent_position_update: web_time::Instant,
-    pub destruction_material_handle: Option<ExclusiveMaterialHandle>
+    pub destruction_material_handle: Option<ExclusiveMaterialHandle>,
+    
 
 }
 
@@ -202,18 +203,74 @@ impl Prop for BaseProp {
                         pivot: Some(macroquad_pos),
                         ..Default::default()
                     },
+                    
+                    
                 }
             )
         );
 
-        let mut color = GREEN;
+        if let Some(mask) = &self.mask {
 
-        color.a = 1. - (self.last_sent_position_update.elapsed().as_secs_f32() / 1.);
+            // this material combines the destruction and rotate normal materials into one
+            // we need to use it because:
+            // 1. we cant use multiple materials at once
+            // 2. we need the normal map to also be missing the pieces that the diffuse is
+            let material = ctx.material_loader().get("materials/rotate_normals_destruction");
+            ctx.add_normal_map_draw_command(
+                0, 
+                0, 
+                UseMaterialParameters {
+                    material: material.clone(),
+                }.into()
+            );
+
+            ctx.add_normal_map_draw_command(
+                0, 
+                0, 
+                SetMaterialTextureParameters {
+                    material,
+                    texture_name: "Mask".to_string(),
+                    texture: mask.texture.clone(),
+                }.into()
+            );
+        }
+
+        
+        ctx.add_normal_map_draw_command(
+            0, 
+            0, 
+            DrawNormalParameters {
+                texture: "assets/box2_normal.png".into(),
+                position: Vec2 { 
+                    x: macroquad_pos.x, 
+                    y: macroquad_pos.y - pivot.y
+                },
+                params: DrawTextureParams {
+                    dest_size: Some(size),
+                    rotation: body.rotation().angle() * -1.,
+                    pivot: Some(macroquad_pos),
+                    ..Default::default()
+                },
+            }.into()
+        );
+
 
         if let Some(_) = self.mask.as_ref() {
+
+            ctx.add_normal_map_draw_command(
+                0, 
+                0, 
+                NormalsCommand::UseDefaultMaterial
+            );
             ctx.add_draw_command(
                 self.layer, 
                 DrawCommand::UseDefaultMaterial
+            );
+
+            ctx.add_normal_map_draw_command(
+                0, 
+                0, 
+                NormalsCommand::Flush
             );
         }
 
@@ -1178,9 +1235,13 @@ impl BaseProp {
         // POTENTIAL FIX 
         // in the set_camera function there is like a flush thing maybe that will fix it!
         
-        // if self.voxels_modified_last_tick == false {
-        //     return;
-        // }
+        if self.voxels_modified_last_tick == false {
+            ctx.add_draw_command(
+                self.layer, 
+                DrawCommand::Flush
+            );
+            return;
+        }
 
         ctx.add_draw_command(
             self.layer, 
@@ -1191,18 +1252,6 @@ impl BaseProp {
                 }
             )
         );
-
-        if self.voxels_modified_last_tick == false {
-            ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::ResetToDefaultCamera
-            );
-
-            return
-        }
-
-
-    
 
         ctx.add_draw_command(
             self.layer, 

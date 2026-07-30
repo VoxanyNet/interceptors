@@ -161,6 +161,8 @@ pub struct Uniform {
 pub enum UniformType {
     Float1,
     Float2,
+    Float3,
+    Float4
 }
 
 impl Into<macroquad::prelude::UniformType> for UniformType {
@@ -168,6 +170,8 @@ impl Into<macroquad::prelude::UniformType> for UniformType {
         match self {
             UniformType::Float1 => macroquad::prelude::UniformType::Float1,
             UniformType::Float2 => macroquad::prelude::UniformType::Float2,
+            UniformType::Float3 => macroquad::prelude::UniformType::Float3,
+            UniformType::Float4 => macroquad::prelude::UniformType::Float4
         }
     }
 }

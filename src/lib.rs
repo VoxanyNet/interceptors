@@ -1,9 +1,11 @@
-use std::{collections::{HashMap, HashSet, VecDeque}, f32::consts::PI, fs::read_to_string, marker::PhantomData, net::{TcpListener, TcpStream}, ops::Add, path::{Path, PathBuf}, process::exit, str::FromStr, time::Duration};
+use std::{collections::{HashMap, HashSet, VecDeque}, f32::consts::PI, fmt::Debug, fs::read_to_string, marker::PhantomData, net::{TcpListener, TcpStream}, ops::Add, path::{Path, PathBuf}, process::exit, str::FromStr, time::Duration};
 
 use derive_more::From;
+use downcast_rs::{Downcast, impl_downcast};
 use ewebsock::{WsReceiver, WsSender};
-use glamx::IVec2;
-use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{Color, WHITE}, input::{KeyCode, is_key_down, is_key_released, mouse_position}, math::{Rect, Vec2, vec2}, prelude::{Material, gl_use_default_material, gl_use_material, glam, load_material}, shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex}, text::{Font, TextParams, draw_text_ex}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex}, window::{clear_background, get_internal_gl}};
+use glamx::{IVec2, Vec3};
+use image::codecs::qoi;
+use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{Color, WHITE}, experimental::camera::mouse::Camera, input::{KeyCode, is_key_down, is_key_released, mouse_position}, math::{Rect, Vec2, Vec4, vec2}, miniquad::{self, gl::glFlush}, prelude::{Material, gl_use_default_material, gl_use_material, glam, load_material}, shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex}, text::{Font, TextParams, draw_text_ex}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex, render_target}, ui::Drag::No, window::{clear_background, get_internal_gl}};
 use rapier2d::{parry::query::Ray, prelude::{AxisMask, ColliderBuilder, ColliderHandle, QueryFilter, RigidBodyHandle, VoxelData, Voxels, VoxelsChunkRef}};
 use serde::{Deserialize, Serialize};
 use strum::Display;
@@ -58,6 +60,159 @@ pub mod prop_save;
 pub mod base_prop_save;
 pub mod items;
 
+const DEFAULT_VERTEX_SHADER: &'static str = "#version 100
+precision highp float;
+
+attribute vec3 position;
+attribute vec2 texcoord;
+attribute vec4 color0;
+
+varying vec2 uv;
+varying vec4 vColor;
+varying vec2 vTexCoord;
+
+uniform mat4 Model;
+uniform mat4 Projection;
+
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1);
+    vColor = color0;
+    uv = texcoord;
+    vTexCoord = texcoord;
+}
+";
+
+const NORMAL_MAP_VERTEX_SHADER: &'static str = "#version 100
+precision lowp float;
+
+attribute vec3 position;
+attribute vec2 texcoord;
+attribute vec4 color0;
+
+varying vec2 uv;
+varying vec4 vColor;
+varying vec2 vTexCoord;
+
+uniform mat4 Model;
+uniform mat4 Projection;
+
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1);
+    vColor = color0;
+    uv = texcoord;
+    vTexCoord = texcoord;
+}
+";
+
+const NORMAL_MAP_FRAGMENT_SHADER: &'static str = "#version 100
+
+precision lowp float;
+
+//attributes from vertex shader
+varying vec4 vColor;
+varying vec2 vTexCoord;
+
+//our texture samplers
+uniform sampler2D Texture;   //diffuse map
+uniform sampler2D u_normals;   //normal map
+
+//values used for shading algorithm...
+uniform vec2 Resolution;      //resolution of screen
+uniform vec3 LightPos;        //light position, normalized
+uniform vec4 LightColor;      //light RGBA -- alpha is intensity
+uniform vec4 AmbientColor;    //ambient RGBA -- alpha is intensity 
+uniform vec3 Falloff;         //attenuation coefficients
+uniform float Radius; 
+
+void main() {
+	//RGBA of our diffuse color
+	vec4 DiffuseColor = texture2D(Texture, vTexCoord);
+
+    // if (DiffuseColor.a < 1.) {
+    //     discard;
+
+    //     return;
+    // }
+	
+	//RGB of our normal map
+	vec3 NormalMap = texture2D(u_normals, vTexCoord).rgb;
+	
+	//The delta position of light
+	vec3 LightDir = vec3(LightPos.xy - (gl_FragCoord.xy / Resolution.xy), LightPos.z);
+	
+	//Correct for aspect ratio
+	LightDir.x *= Resolution.x / Resolution.y;
+	
+	//Determine distance (used for attenuation) BEFORE we normalize our LightDir
+	float D = length(LightDir);
+	
+	//normalize our vectors
+	vec3 N = normalize(NormalMap * 2.0 - 1.0);
+    N.g *= -1.0;
+
+	vec3 L = normalize(LightDir);
+	
+	//Pre-multiply light color with intensity
+	//Then perform N dot L to determine our diffuse term
+	vec3 Diffuse = (LightColor.rgb * LightColor.a) * max(dot(N, L), 0.0);
+
+	//pre-multiply ambient color with intensity
+	vec3 Ambient = AmbientColor.rgb * AmbientColor.a;
+	
+	//calculate attenuation
+    // CHANGED
+    float Attenuation = clamp(1.0 - D*D /(Radius * Radius), 0.0, 1.0);
+    Attenuation *= Attenuation;
+	//float Attenuation = 1.0 / ( Falloff.x + (Falloff.y*D) + (Falloff.z*D*D) );
+	
+	//the calculation which brings it all together
+    // CHANGED
+	//vec3 Intensity = Ambient + Diffuse * Attenuation;
+    vec3 Intensity = Diffuse * Attenuation;
+	vec3 FinalColor = DiffuseColor.rgb * Intensity;
+    
+	gl_FragColor = vColor * vec4(FinalColor, DiffuseColor.a);
+}
+";
+
+const ROTATE_NORMAL_FRAGMENT_SHADER: &'static str = "#version 100
+precision lowp float;
+
+
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform float rotation;
+
+void main() {
+    
+    vec4 normal_raw = texture2D(Texture, uv);
+    vec3 normal = normal_raw.rgb;
+
+    if (normal_raw.a == 0.) {
+        discard;
+        return;
+    }
+
+    normal = normal * 2.0 - 1.0;
+
+    float c = cos(rotation);
+    float s = sin(rotation);
+
+    mat2 rot = mat2(
+        c, -s,
+        s, c
+    );
+
+    normal.xy = rot * normal.xy;
+
+    normal = normalize(normal);
+
+    normal = normal * 0.5 + 0.5;
+
+    gl_FragColor = vec4(normal, 1.0);
+}
+";
+
 fn draw_rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32, color: Color) {
     let r = r.min(w * 0.5).min(h * 0.5);
 
@@ -74,6 +229,7 @@ fn draw_rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32, color: Color) {
 pub fn flood_fill(start_point: glamx::IVec2, voxels: &Voxels) -> HashSet<glamx::IVec2> {
     let mut island_voxels = HashSet::new();
     // this is epic! ai made this though so i don't get the credit but i do understand what its doing which is more than what can be said for a lot of people
+    // ^ FUCK this guy
     let mut traversal_queue: VecDeque<glamx::IVec2> = VecDeque::new();
 
     traversal_queue.push_back(start_point);
@@ -414,6 +570,9 @@ pub fn draw_texture_onto_physics_body(
                     flip_y,
                     pivot: None,
                 },
+           
+                
+                
             }
         )
     );
@@ -631,7 +790,10 @@ pub fn draw_preview(
                 },
                 color,
                 params,
-            }
+                
+                
+            },
+
         )
     );
 
@@ -868,14 +1030,219 @@ impl ServerIO {
 
 }
 
-pub struct DrawCommands {
-    commands: HashMap<u32, Vec<DrawCommand>>
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Light {
+    position: Vec2,
+    radius: f32,
+    color: Vec4
 }
+
+pub struct NormalsCommands {
+    commands: HashMap<u32, HashMap<u32, Vec<NormalsCommand>>>,
+}
+
+impl NormalsCommands {
+
+    pub fn clear(&mut self) {
+        self.commands.clear();
+    }
+    pub fn new() -> Self {
+        Self {
+            commands: HashMap::new(),
+        }
+    }
+
+    pub fn render(
+        &mut self, 
+        textures: &ClientTextureLoader,
+        normals_render_targets: &mut HashMap<u32, RenderTarget>,
+        // normals need to line up with the diffuse camera
+        diffuse_camera_rect: Rect,
+        materials: &MaterialLoader
+    ) {
+        let mut light_layers: Vec<u32> = self.commands.keys().cloned().collect();
+
+        light_layers.sort();
+
+        // drop any light layer render targets that aren't referenced in the commands
+        let mut layers_to_drop: Vec<u32> = vec![];
+        for lighting_layer in normals_render_targets.keys() {
+            if !light_layers.contains(lighting_layer) {
+                layers_to_drop.push(*lighting_layer);
+            }
+        }
+        for lighting_layer in layers_to_drop {
+            log::debug!("Dropping lighting layer: {:?}", lighting_layer);
+            normals_render_targets.remove(&lighting_layer);
+        }
+
+        let mut camera = Camera2D::from_display_rect(diffuse_camera_rect);
+
+        camera.zoom.y = -camera.zoom.y;
+
+        let rotate_normals_material = materials.get("materials/rotate_normals");
+
+        gl_use_material(&rotate_normals_material);
+
+        for light_layer in light_layers {
+
+            let render_target = match normals_render_targets.get(&light_layer) {
+                Some(render_target) => render_target,
+                None => {
+
+                    let new_render_target = render_target(diffuse_camera_rect.w as u32, diffuse_camera_rect.h as u32);
+
+                    normals_render_targets.insert(light_layer, new_render_target);
+
+                    normals_render_targets.get(&light_layer).unwrap()
+                },
+            };
+
+            // update the camera to use this lighting layer's render target
+            camera.render_target = Some(render_target.clone());
+
+            set_camera(&camera);
+
+            // clear background for this lighting layer
+            clear_background(Color::new(0., 0., 0., 0.));
+
+            let mut draw_layers: Vec<u32> = self.commands.get(&light_layer).unwrap().keys().cloned().collect();
+
+            draw_layers.sort();
+
+            for draw_layer in draw_layers { 
+
+                let commands = self.commands.get(&light_layer).unwrap().get(&draw_layer).unwrap();
+
+                for command in commands {
+                    
+                    match command {
+
+                        
+                        NormalsCommand::DrawNormal(draw_normal_parameters) => {
+
+                            rotate_normals_material.set_uniform(
+                                "rotation", 
+                                // use negative of texture rotation
+                                -draw_normal_parameters.params.rotation 
+                            );
+
+                            let texture = textures.get(&draw_normal_parameters.texture);
+                            draw_texture_ex(
+                                texture, 
+                                draw_normal_parameters.position.x, 
+                                draw_normal_parameters.position.y, 
+                                WHITE, 
+                                draw_normal_parameters.params.clone()
+                            );
+                        },
+                        NormalsCommand::UseMaterial(use_material_parameters) => {
+                            gl_use_material(&use_material_parameters.material);
+                        },
+
+                        NormalsCommand::Flush => {
+                            unsafe{
+                                get_internal_gl().flush();
+                            }
+                        }
+
+                        NormalsCommand::UseDefaultMaterial => {
+                            gl_use_material(&rotate_normals_material);
+                        },
+                        NormalsCommand::SetMaterialTexture(params) => {
+                            params.material.set_texture(&params.texture_name, params.texture.clone());
+                        },
+                        NormalsCommand::SetMaterialUniformParameters(params) => {
+
+                            match params.uniform {
+                                UniformType::Float1(uniform) => {
+                                    params.material.set_uniform(&params.uniform_name, uniform);
+                                },  
+                                UniformType::Float2(uniform) => {
+                                    params.material.set_uniform(&params.uniform_name, uniform);
+                                },
+                                UniformType::Float3(uniform) => {
+                                    params.material.set_uniform(&params.uniform_name, uniform);
+                                },
+                            }
+                           
+                        },
+                    }
+                }
+            }
+
+        }
+
+        gl_use_default_material();
+
+
+    }
+    pub fn add_command(
+        &mut self, 
+        lighting_layer: u32,
+        draw_layer: u32,
+        command: NormalsCommand
+    ) {
+        let lighting_layer = match self.commands.get_mut(&lighting_layer) {
+            Some(lighting_layer) => lighting_layer,
+            None => {
+                self.commands.insert(lighting_layer, HashMap::new());
+
+                self.commands.get_mut(&lighting_layer).unwrap()
+            },
+        };
+
+        let draw_layer = match lighting_layer.get_mut(&draw_layer) {
+            Some(draw_layer) => draw_layer,
+            None => {
+                lighting_layer.insert(draw_layer, Vec::new());
+
+                lighting_layer.get_mut(&draw_layer).unwrap()
+            },
+        };
+
+        draw_layer.push(command);
+
+    }
+}
+
+#[derive(Debug, From)]
+pub enum NormalsCommand {
+    DrawNormal(DrawNormalParameters),
+    UseMaterial(UseMaterialParameters),
+    UseDefaultMaterial, // Use the default rotate_normals material
+    SetMaterialTexture(SetMaterialTextureParameters),
+    SetMaterialUniformParameters(SetMaterialUniformParameters),
+    Flush
+}
+
+#[derive(Debug, From)]
+pub struct DrawNormalParameters {
+    pub texture: PathBuf,
+    pub position: Vec2,
+    pub params: DrawTextureParams
+}
+
+#[derive(Debug, From)]
+pub struct DrawLightParameters {
+    position: Vec2,
+    color: Color,
+    radius: f32
+}
+
+
+pub struct DrawCommands {
+    commands: HashMap<u32, Vec<DrawCommand>>,
+    current_material: Option<PathBuf> // store the currently active material so we can switch back to it
+}
+
+
 
 impl DrawCommands {
     pub fn new() -> Self {
         Self {
             commands: HashMap::new(),
+            current_material: None  
         }
         
     }
@@ -926,7 +1293,7 @@ impl DrawCommands {
         textures: &ClientTextureLoader, 
         default_camera: Option<&Camera2D>,
         fonts: &FontLoader,
-        materials: &MaterialLoader
+        materials: &MaterialLoader,
     ) {
 
 
@@ -1012,7 +1379,7 @@ impl DrawCommands {
                         draw_texture_direct_count += 1;
 
                     }
-                    DrawCommand::SetMaterialTexture(params) => {
+                    DrawCommand::SetMaterialTexture(params) => {                        
                         let then = web_time::Instant::now();
                         
                         params.material.set_texture(&params.texture_name, params.texture.clone());
@@ -1151,6 +1518,16 @@ impl DrawCommands {
                         use_default_material_count += 1;
 
                     },
+                    DrawCommand::SetMaterialUniform(params) => {
+
+                        // stupid
+                        match params.uniform {
+                            UniformType::Float1(uniform) => params.material.set_uniform(&params.uniform_name, uniform),
+                            UniformType::Float2(uniform) => params.material.set_uniform(&params.uniform_name, uniform),
+                            UniformType::Float3(uniform) => params.material.set_uniform(&params.uniform_name, uniform),
+                        }
+                        
+                    },
                 }
 
             
@@ -1220,6 +1597,7 @@ pub struct ClientTickContext<'a> {
     pub camera: &'a Camera2D,
     pub start: &'a web_time::Instant,
     pub draw_commands: &'a mut DrawCommands,
+    pub normal_map_draw_commands: &'a mut NormalsCommands,
     pub material_loader: &'a mut MaterialLoader,
     pub fonts: &'a FontLoader,
     pub debug_strings: &'a mut Vec<String>
@@ -1240,6 +1618,7 @@ pub struct EditorTickContext<'a> {
     pub rapier_cursor: &'a glamx::Vec2,
     pub textures: &'a ClientTextureLoader,
     pub draw_commands: &'a mut DrawCommands,
+    pub normal_map_draw_commands: &'a mut NormalsCommands,
     pub material_loader: &'a mut MaterialLoader,
     pub fonts: &'a FontLoader,
 }
@@ -1297,6 +1676,20 @@ impl<'a> TickContext<'a> {
         }
     }
 
+    pub fn material_loader(&self) -> &MaterialLoader {
+        match self {
+            TickContext::Client(client_tick_context) => {
+                client_tick_context.material_loader
+            },
+            TickContext::Server(server_tick_context) => {
+                unimplemented!()
+            },
+            TickContext::Editor(editor_tick_context) => {
+                editor_tick_context.material_loader
+            },
+        }
+    }
+
     pub fn client_textures(&self) -> &ClientTextureLoader {
         match self {
             TickContext::Client(client_tick_context) => client_tick_context.textures,
@@ -1334,6 +1727,18 @@ impl<'a> TickContext<'a> {
             TickContext::Client(client_tick_context) => *client_tick_context.camera_rect,
             TickContext::Server(server_tick_context) => unimplemented!(),
             TickContext::Editor(editor_tick_context) => *editor_tick_context.camera_rect,
+        }
+    }
+    
+    pub fn add_normal_map_draw_command(&mut self, lighting_layer: u32, draw_layer: u32, normals_command: NormalsCommand) {
+        match self {
+            TickContext::Client(client_tick_context) => {
+                client_tick_context.normal_map_draw_commands.add_command(lighting_layer, draw_layer, normals_command);
+            },
+            TickContext::Server(server_tick_context) => unimplemented!(),
+            TickContext::Editor(editor_tick_context) => {
+                editor_tick_context.normal_map_draw_commands.add_command(lighting_layer, draw_layer, normals_command);
+            },
         }
     }
 
@@ -1542,7 +1947,9 @@ pub fn load_assets_server() -> ServerAssets {
         let data = asset.contents();
 
 
-
+        if path.extension().is_none() {
+            continue;
+        }
         if path.extension().unwrap() == "png" {
             textures.load(path.clone(), data);
         }
@@ -1598,6 +2005,11 @@ pub async fn load_assets() -> Assets {
 
         let data = asset.contents();
 
+        log::debug!("{:?}", path);
+
+        if path.extension().is_none() {
+            continue;
+        }
         
         if path.extension().unwrap() == "wav" { 
 
@@ -1737,6 +2149,22 @@ pub struct SetMaterialTextureParameters {
     texture: Texture2D
 }
 
+
+#[derive(Debug)]
+pub struct SetMaterialUniformParameters {
+    material: Material,
+    uniform_name: String,
+    uniform: UniformType
+}
+
+#[derive(Debug)]
+pub enum UniformType {
+    Float1(f32),
+    Float2(Vec2),
+    Float3(Vec3)
+}
+
+
 #[derive(Debug)]
 pub struct DrawTextureDirectParameters {
     texture: Texture2D,
@@ -1757,8 +2185,10 @@ pub enum DrawCommand {
     UseMaterial(UseMaterialParameters),
     UseDefaultMaterial,
     SetMaterialTexture(SetMaterialTextureParameters),
+    SetMaterialUniform(SetMaterialUniformParameters),
     DrawTextureDirect(DrawTextureDirectParameters),
-    Flush
+    Flush,
+
 }
 
 

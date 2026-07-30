@@ -1,7 +1,7 @@
 
 
 use interceptors_lib::load_assets;
-use macroquad::{input::show_mouse, miniquad::{conf::Platform, window::request_quit}, window::Conf};
+use macroquad::{input::show_mouse, miniquad::{conf::{Icon, Platform}, window::request_quit}, prelude::ImageFormat, texture::Image, window::Conf};
 use wasm_logger::Config;
 
 use crate::{client::{Client}, main_menu::{MainMenu, MainMenuResult}};
@@ -16,6 +16,36 @@ unsafe extern "C" {
     fn __wasm_call_ctors();
 }
 
+fn load_img(bytes: &'static [u8]) -> Image {
+    return Image::from_file_with_format(bytes, Some(ImageFormat::Png)).unwrap();
+}
+
+fn populate_array(img: Image, array: &mut [u8]) {
+    let mut index: usize = 0;
+    for pixel in img.get_image_data() {
+        for value in pixel.iter() {
+                array[index] = *value;
+                index += 1;
+        }
+    }
+}
+
+pub fn set() -> Icon {
+    let mut array_small: [u8; 1024] = [0; 1024];
+    let mut array_medium: [u8; 4096] = [0; 4096];
+    let mut array_big: [u8; 16384] = [0; 16384];
+
+    populate_array(load_img(include_bytes!("../../assets/macos_icons/16.png")), &mut array_small);
+    populate_array(load_img(include_bytes!("../../assets/macos_icons/32.png")), &mut array_medium);
+    populate_array(load_img(include_bytes!("../../assets/macos_icons/64.png")), &mut array_big);
+
+    let custom_icon = Icon {
+        small: array_small,
+        medium: array_medium,
+        big: array_big,
+    };
+    return custom_icon;
+}
 
 fn window_conf() -> Conf {
     let mut conf = Conf {
@@ -28,7 +58,8 @@ fn window_conf() -> Conf {
         sample_count: 5,
         ..Default::default()
     };
-    //conf.platform.swap_interval = Some(0); // disable vsync
+    
+    //conf.platform.swap_interval = Some(-1); // disable vsync
     conf
 }
 #[macroquad::main(window_conf)]

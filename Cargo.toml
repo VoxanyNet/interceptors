@@ -78,4 +78,10 @@ dhat-ad-hoc = []  # if you are doing ad hoc profiling
 debug = 1
 strip = "none"
 
+[package.metadata.bundle.bin.client]
+name = "Interceptors"
+identifier = "net.voxany.interceptors"
+resources = ["assets"]
+icon = ["1024x1024@2x.icns"]
+
 

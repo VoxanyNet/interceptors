@@ -420,11 +420,14 @@ impl Player {
 
 
         if is_key_down(KeyCode::LeftControl) {
+            log::debug!("updating camera");
             if mouse_wheel().1 < 0. {
+                
                 self.desired_camera_width += 30.;
             }
 
             if mouse_wheel().1 > 0. {
+            
                 self.desired_camera_width -= 30.;
             }
         }

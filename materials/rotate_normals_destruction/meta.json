@@ -1,0 +1,10 @@
+{
+    "textures": ["Mask"],
+    "uniforms": [
+        {
+            "name": "rotation",
+            "uniform_type": "Float1"
+        }
+    ]
+
+}

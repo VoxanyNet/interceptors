@@ -54,8 +54,12 @@ impl Decoration {
                         flip_x: false,
                         flip_y: false,
                         pivot: None,
-                    }
-                }
+                    },
+                    
+                    
+                },
+
+                
             )
         );
 

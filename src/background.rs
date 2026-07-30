@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use macroquad::{color::WHITE, math::Vec2, texture::{draw_texture_ex, DrawTextureParams}};
+use macroquad::{color::WHITE, math::Vec2, texture::{DrawTextureParams, draw_texture_ex}, ui::Drag::No};
 use serde::{Deserialize, Serialize};
 
 use crate::{DrawCommand, DrawTextureParameters, TickContext, drawable::{DrawContext, Drawable}};
@@ -57,6 +57,10 @@ impl Background {
                         flip_y: false,
                         pivot: None,
                     },
+    
+                    
+                    
+                    
                 }
             )
         );
@@ -83,7 +87,9 @@ impl Background {
                                     flip_x: false,
                                     flip_y: false,
                                     pivot: None,
-                                }
+                                },
+                               
+                                
                             }
                         )
                     );

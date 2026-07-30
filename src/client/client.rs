@@ -2,7 +2,7 @@ use std::{collections::HashMap, process::exit};
 
 use glamx::Pose2;
 use image::codecs::webp;
-use interceptors_lib::{Assets, ClearBackgroundParameters, ClientIO, ClientId, ClientTickContext, DrawCommand, DrawCommands, DrawTextParameters, Owner, Prefabs, SetCameraParameters, TickContext, area::Area, base_prop::BaseProp, bullet_trail::BulletTrail, button::Button, dissolved_pixel::DissolvedPixel, dropped_item::DroppedItem, enemy::Enemy, font_loader::FontLoader, get_intersections, material_loader::MaterialLoader, player::{ItemSlot, Player}, screen_shake::ScreenShakeParameters, sound_loader::SoundLoader, texture_loader::ClientTextureLoader, updates::{NetworkPacket, Ping}, world::World};
+use interceptors_lib::{Assets, ClearBackgroundParameters, ClientIO, ClientId, ClientTickContext, DrawCommand, DrawCommands, DrawTextParameters, NormalsCommands, Owner, Prefabs, SetCameraParameters, TickContext, area::Area, base_prop::BaseProp, bullet_trail::BulletTrail, button::Button, dissolved_pixel::DissolvedPixel, dropped_item::DroppedItem, enemy::Enemy, font_loader::FontLoader, get_intersections, material_loader::MaterialLoader, player::{ItemSlot, Player}, screen_shake::ScreenShakeParameters, sound_loader::SoundLoader, texture_loader::ClientTextureLoader, updates::{NetworkPacket, Ping}, world::World};
 use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_released, is_mouse_button_down, is_mouse_button_released, show_mouse}, math::{Rect, Vec2, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, text::draw_text, texture::{DrawTextureParams, RenderTarget, draw_texture_ex, render_target}, time::draw_fps, ui::Drag::No, window::{clear_background, next_frame, screen_height, screen_width}};
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::{ColliderBuilder, SharedShape}};
 
@@ -25,6 +25,8 @@ pub struct Client {
     prefab_data: Prefabs,
     material: Material,
     render_target: RenderTarget,
+    // each light layer gets a render target for its normals
+    normals_render_targets: HashMap<u32, RenderTarget>,
     screen_shake: ScreenShakeParameters,
     start: web_time::Instant,
     sounds: SoundLoader,
@@ -34,6 +36,7 @@ pub struct Client {
     test_button: Button,
     material_loader: MaterialLoader,
     draw_commands: DrawCommands,
+    normal_map_draw_commands: NormalsCommands,
     debug_strings: Vec<String>,
     last_tick_resolution: (f32, f32),
     resolution_changed: bool
@@ -152,6 +155,7 @@ impl Client {
         log::debug!("Connected to server!");
         log::debug!("Among us in real life");
         Self {
+            normal_map_draw_commands: NormalsCommands::new(),
             debug_strings: Vec::new(),
             draw_commands: DrawCommands::new(),
             packets_sent: 0,
@@ -160,6 +164,7 @@ impl Client {
             world: World::empty(),
             client_id,
             camera_rect,
+            normals_render_targets: HashMap::new(),
             textures: assets.textures,
             last_tick: web_time::Instant::now(),
             last_tick_duration: web_time::Duration::from_millis(1),
@@ -703,7 +708,7 @@ impl Client {
         // }
     }
 
-    fn update_world_render_target(&mut self) {
+    fn update_render_targets_to_match_screen_resolution(&mut self) {
 
         
         if self.resolution_changed {
@@ -722,6 +727,19 @@ impl Client {
             self.render_target = new_render_target.clone();
             
             self.camera.render_target = Some(new_render_target);
+
+            // might want to optimize the whole cloning thing
+            for lighting_layer in self.normals_render_targets.keys().cloned().collect::<Vec<u32>>() {
+                let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
+
+                let old = self.normals_render_targets.insert(lighting_layer, new_render_target);
+
+
+                // TODO: Make sure this render target is actually cleaned up
+                if old.is_some() {
+                    log::debug!("Updating lighting layer {} to new resolution!", lighting_layer);
+                }
+            }
             
         }
     }
@@ -743,7 +761,7 @@ impl Client {
 
         self.check_for_resolution_change();
 
-        self.update_world_render_target();
+        self.update_render_targets_to_match_screen_resolution();
 
         if is_mouse_button_released(macroquad::input::MouseButton::Left) {
             println!("Left Mouse button released");
@@ -761,7 +779,7 @@ impl Client {
         self.ping();
 
         let ctx = ClientTickContext {
-            
+            normal_map_draw_commands: &mut self.normal_map_draw_commands,
             start: &self.start,
             draw_commands: &mut self.draw_commands,
             material_loader: &mut self.material_loader,
@@ -898,11 +916,13 @@ impl Client {
         clear_background(BLACK);
 
         self.draw_commands.clear();
+        self.normal_map_draw_commands.clear();
 
         
 
         let mut ctx: TickContext = TickContext::Client(
             ClientTickContext {
+                normal_map_draw_commands: &mut self.normal_map_draw_commands,
                 debug_strings: &mut self.debug_strings,
                 material_loader: &mut self.material_loader,
                 draw_commands: &mut self.draw_commands,
@@ -934,8 +954,22 @@ impl Client {
 
         
         let then = web_time::Instant::now();
-        self.draw_commands.render(&mut self.debug_strings, &self.textures, Some(&self.camera), &self.fonts, &self.material_loader).await;
+        self.draw_commands.render(
+            &mut self.debug_strings, 
+            &self.textures, 
+            Some(&self.camera), 
+            &self.fonts, 
+            &self.material_loader,
+        ).await;
+        
         let render_time = then.elapsed();
+
+        self.normal_map_draw_commands.render(
+            &self.textures, 
+            &mut self.normals_render_targets, 
+            self.camera_rect, 
+            &self.material_loader
+        );
 
         let then = web_time::Instant::now();
         set_default_camera();
@@ -946,10 +980,18 @@ impl Client {
         //gl_use_material(&self.material);
 
         let then = web_time::Instant::now();
-        draw_texture_ex(&self.render_target.texture, 0.0, 0., WHITE, DrawTextureParams {
-            dest_size: Some(vec2(screen_width(), screen_height())),
-            ..Default::default()
-        });
+        // draw_texture_ex(&self.render_target.texture, 0.0, 0., WHITE, DrawTextureParams {
+        //     dest_size: Some(vec2(screen_width(), screen_height())),
+        //     ..Default::default()
+        // });
+
+
+        
+        if let Some(e) = self.normals_render_targets.get(&0) {
+            draw_texture_ex(&e.texture, 0., 0., WHITE, DrawTextureParams {dest_size: Some(vec2(screen_width(), screen_height())), ..Default::default()});
+        }
+
+
         self.debug_strings.push(format!("Drawing texture thing: {:?}", then.elapsed()));
 
         let then = web_time::Instant::now();
@@ -961,6 +1003,7 @@ impl Client {
 
         let mut ctx: TickContext = TickContext::Client(
             ClientTickContext {
+                normal_map_draw_commands: &mut self.normal_map_draw_commands,
                 debug_strings: &mut self.debug_strings,
                 material_loader: &mut self.material_loader,
                 draw_commands: &mut self.draw_commands,

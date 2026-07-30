@@ -1,0 +1,25 @@
+{
+    "textures": ["u_normals"],
+    "uniforms": [
+        {
+            "name": "Resolution",
+            "uniform_type": "Float2"
+        },
+        {
+            "name": "LightPos",
+            "uniform_type": "Float3"
+        },
+        {
+            "name": "LightColor",
+            "uniform_type": "Float4"
+        },
+        {
+            "name": "AmbientColor",
+            "uniform_type": "Float4"
+        },
+        {
+            "name": "Falloff",
+            "uniform_type": "Float3"
+        }
+    ]
+}
