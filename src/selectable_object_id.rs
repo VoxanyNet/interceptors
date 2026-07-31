@@ -2,17 +2,17 @@ use crate::{base_prop::PropId, clip::Clip, decoration::Decoration, prop::Prop, t
 
 #[derive(Clone, PartialEq, Copy, Debug)]
 pub enum SelectableObjectId {
-    Decoration(usize), // index into vec
+    Decoration(usize),    // index into vec
     Tile((usize, usize)), // coordinates
     Prop(PropId),
-    Clip(usize) // index into vec
+    Clip(usize), // index into vec
 }
 
 pub enum SelectableObject<'a> {
     Decoration(&'a mut Decoration),
     Tile(&'a mut Tile),
     Prop(&'a mut Box<dyn Prop>),
-    Clip(&'a mut Clip)
+    Clip(&'a mut Clip),
 }
 
 impl<'a> SelectableObject<'a> {
@@ -21,39 +21,35 @@ impl<'a> SelectableObject<'a> {
             SelectableObject::Decoration(decoration) => decoration.layer,
             SelectableObject::Tile(_tile) => 0,
             SelectableObject::Prop(prop) => prop.layer(),
-            SelectableObject::Clip(clip) => clip.layer
+            SelectableObject::Clip(clip) => clip.layer,
         }
     }
 }
 
 impl SelectableObjectId {
-
-    pub fn get_object<'a> (&self, 
-        props: &'a mut Vec<Box<dyn Prop>>, 
-        _tiles: &'a mut Vec<Vec<Option<Tile>>>, 
+    pub fn get_object<'a>(
+        &self,
+        props: &'a mut Vec<Box<dyn Prop>>,
+        _tiles: &'a mut Vec<Vec<Option<Tile>>>,
         decorations: &'a mut Vec<Decoration>,
-        clips: &'a mut Vec<Clip>
+        clips: &'a mut Vec<Clip>,
     ) -> Option<SelectableObject<'a>> {
         match self {
             SelectableObjectId::Decoration(decoration_index) => {
                 if let Some(decoration) = decorations.get_mut(*decoration_index) {
-                    Some(
-                        SelectableObject::Decoration(decoration)
-                    )
+                    Some(SelectableObject::Decoration(decoration))
                 } else {
                     None
                 }
-            },
-            SelectableObjectId::Tile(_location) => {
-                None
-            },
+            }
+            SelectableObjectId::Tile(_location) => None,
             SelectableObjectId::Prop(prop_id) => {
-                if let Some(prop) = props.iter_mut().find(|prop| {prop.id() == *prop_id}) {
+                if let Some(prop) = props.iter_mut().find(|prop| prop.id() == *prop_id) {
                     Some(SelectableObject::Prop(prop))
                 } else {
                     None
                 }
-            },
+            }
             SelectableObjectId::Clip(clip_id) => {
                 if let Some(clip) = clips.get_mut(*clip_id) {
                     Some(SelectableObject::Clip(clip))
@@ -63,4 +59,4 @@ impl SelectableObjectId {
             }
         }
     }
-}   
+}

@@ -2,8 +2,13 @@ use std::{path::PathBuf, str::FromStr};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{TickContext, draw_preview, drawable::{DrawContext, Drawable}, get_preview_resolution, items::{ConsumedStatus, Item, item_save::ItemSave}, weapons::ItemOwnerContext};
-
+use crate::{
+    TickContext, draw_preview,
+    drawable::{DrawContext, Drawable},
+    get_preview_resolution,
+    items::{ConsumedStatus, Item, item_save::ItemSave},
+    weapons::ItemOwnerContext,
+};
 
 // Props: The actual prop in the game world
 // Prop save: Game world prop serialized
@@ -17,25 +22,22 @@ use crate::{TickContext, draw_preview, drawable::{DrawContext, Drawable}, get_pr
 /// This name isn't great but I want to make it clear that not every prop needs to be in this enum
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 pub enum SimplePropItem {
-    WoodenBox
+    WoodenBox,
 }
 
 impl SimplePropItem {
     fn get_preview_texture(&self) -> PathBuf {
         match self {
-            SimplePropItem::WoodenBox => {
-                PathBuf::from_str("assets/box2.png").unwrap()
-            },
+            SimplePropItem::WoodenBox => PathBuf::from_str("assets/box2.png").unwrap(),
         }
     }
 }
-
 
 impl Item for SimplePropItem {
     fn stackable(&self) -> bool {
         true
     }
-    
+
     fn as_weapon(&self) -> Option<&dyn crate::weapons::Weapon> {
         None
     }
@@ -48,26 +50,33 @@ impl Item for SimplePropItem {
         Box::new(self.clone())
     }
 
-    fn use_hold(&mut self, _ctx: &mut crate::TickContext, _area_context: &mut crate::area::AreaContext,  _weapon_owner_context: &mut ItemOwnerContext) -> ConsumedStatus {
+    fn use_hold(
+        &mut self,
+        _ctx: &mut crate::TickContext,
+        _area_context: &mut crate::area::AreaContext,
+        _weapon_owner_context: &mut ItemOwnerContext,
+    ) -> ConsumedStatus {
         todo!()
     }
 
-    fn use_released(&mut self, _ctx: &mut crate::TickContext, _area_context: &mut crate::area::AreaContext,  _weapon_owner_context: &mut ItemOwnerContext) -> ConsumedStatus {
+    fn use_released(
+        &mut self,
+        _ctx: &mut crate::TickContext,
+        _area_context: &mut crate::area::AreaContext,
+        _weapon_owner_context: &mut ItemOwnerContext,
+    ) -> ConsumedStatus {
         todo!()
     }
-
-    
 
     fn draw_preview(
-        &self, 
+        &self,
         ctx: &mut TickContext,
         size: f32,
         layer: u32,
         draw_pos: macroquad::prelude::Vec2,
         color: Option<macroquad::prelude::Color>,
-        rotation: f32
+        rotation: f32,
     ) {
-
         let texture_path = &self.get_preview_texture();
         draw_preview(ctx, size, draw_pos, color, rotation, texture_path, layer);
     }
@@ -80,15 +89,13 @@ impl Item for SimplePropItem {
         }
     }
 
-
     fn get_preview_resolution(
         &self,
         textures: &crate::texture_loader::ClientTextureLoader,
-        size: f32
+        size: f32,
     ) -> macroquad::prelude::Vec2 {
-
         let preview_texture_path = self.get_preview_texture();
-        
+
         get_preview_resolution(size, textures, &preview_texture_path)
     }
 
@@ -101,28 +108,28 @@ impl Item for SimplePropItem {
     }
 
     fn equip(
-        &mut self, 
-        _ctx: &mut crate::TickContext, 
-        _area_context: &mut crate::area::AreaContext, 
-        _player_context: &mut crate::player::PlayerContext
+        &mut self,
+        _ctx: &mut crate::TickContext,
+        _area_context: &mut crate::area::AreaContext,
+        _player_context: &mut crate::player::PlayerContext,
     ) {
         todo!()
     }
 
     fn unequip(
-        &mut self, 
-        _ctx: &mut crate::TickContext, 
-        _area_context: &mut crate::area::AreaContext, 
-        _player_context: &mut crate::player::PlayerContext
+        &mut self,
+        _ctx: &mut crate::TickContext,
+        _area_context: &mut crate::area::AreaContext,
+        _player_context: &mut crate::player::PlayerContext,
     ) {
         todo!()
     }
 
     fn tick(
         &mut self,
-        _ctx: &mut crate::TickContext, 
-        _area_context: &mut crate::area::AreaContext, 
-        _player_context: &mut crate::player::PlayerContext
+        _ctx: &mut crate::TickContext,
+        _area_context: &mut crate::area::AreaContext,
+        _player_context: &mut crate::player::PlayerContext,
     ) {
         todo!()
     }
@@ -130,22 +137,17 @@ impl Item for SimplePropItem {
 
 #[typetag::serde]
 impl ItemSave for SimplePropItem {
-    fn load(&self) -> Box<dyn Item>  {
+    fn load(&self) -> Box<dyn Item> {
         Box::new(self.clone())
     }
-
 }
 
 #[async_trait::async_trait]
 impl Drawable for SimplePropItem {
-
-
-    async fn draw(&mut self, _draw_context: &DrawContext ) {
+    async fn draw(&mut self, _draw_context: &DrawContext) {
         todo!()
     }
     fn draw_layer(&self) -> u32 {
         todo!()
     }
 }
-
-

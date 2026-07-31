@@ -13,17 +13,14 @@ pub struct ScreenShakeParameters {
     pub y_offset: f64,
     pub y_noise: Perlin,
     pub y_intensity_decay: f64,
-    pub y_frequency_decay: f64
-
+    pub y_frequency_decay: f64,
 }
 
 impl ScreenShakeParameters {
     pub fn default(x_seed: Option<u32>, y_seed: Option<u32>) -> Self {
-
         let x_seed = x_seed.unwrap_or_else(|| 69420);
 
         let y_seed = y_seed.unwrap_or_else(|| 42069);
-
 
         Self {
             x_intensity: 0.,

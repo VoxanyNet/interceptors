@@ -1,15 +1,39 @@
-
 use std::{collections::HashSet, fs::read_to_string, path::PathBuf};
 
+use crate::{
+    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawNormalParameters,
+    DrawRectangleParameters, DrawTextureParameters, NormalsCommand, Owner, Prefabs,
+    SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext,
+    UseMaterialParameters,
+    area::{AreaContext, AreaId},
+    base_prop_save::BasePropSave,
+    dissolved_pixel::DissolvedPixel,
+    draw_preview,
+    editor_context_menu::{EditorContextMenu, EditorContextMenuData},
+    flood_fill, get_preview_resolution,
+    material_loader::ExclusiveMaterialHandle,
+    prop::Prop,
+    prop_save::PropSave,
+    rapier_to_macroquad,
+    space::Space,
+    texture_loader::ClientTextureLoader,
+    updates::NetworkPacket,
+    uuid_u64,
+    weapons::bullet_impact_data::BulletImpactData,
+};
 use glamx::{IVec2, Pose2, vec2};
 use image::{GenericImageView, Pixel};
-use macroquad::{color::{BLACK, Color, WHITE}, math::{Rect, Vec2}, texture::{DrawTextureParams, RenderTarget, Texture2D, render_target}};
-use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType, RigidBodyVelocity, SharedShape, VoxelData};
+use macroquad::{
+    color::{BLACK, Color, WHITE},
+    math::{Rect, Vec2},
+    texture::{DrawTextureParams, RenderTarget, Texture2D, render_target},
+};
+use rapier2d::prelude::{
+    ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType,
+    RigidBodyVelocity, SharedShape, VoxelData,
+};
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIter};
-use crate::{ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawNormalParameters, DrawRectangleParameters, DrawTextureParameters, NormalsCommand, Owner, Prefabs, SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters, area::{AreaContext, AreaId}, base_prop_save::BasePropSave, dissolved_pixel::DissolvedPixel, draw_preview, editor_context_menu::{EditorContextMenu, EditorContextMenuData}, flood_fill, get_preview_resolution, material_loader::ExclusiveMaterialHandle, prop::Prop, prop_save::PropSave, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, updates::NetworkPacket, uuid_u64, weapons::bullet_impact_data::BulletImpactData};
-
-
 
 pub const DESTRUCTION_MASK_FRAGMENT_SHADER: &'static str = r#"
 #version 100
@@ -56,7 +80,7 @@ void main() {
 pub enum Material {
     Wood,
     #[default]
-    None
+    None,
 }
 
 #[derive(Clone, Debug)]
@@ -94,33 +118,28 @@ pub struct BaseProp {
     pub last_received_position_update: web_time::Instant,
     pub last_sent_position_update: web_time::Instant,
     pub destruction_material_handle: Option<ExclusiveMaterialHandle>,
-    
-
 }
 
 struct ImpactedVoxel {
     grid_coords: glamx::IVec2,
-    world_pos: glamx::Vec2
+    world_pos: glamx::Vec2,
 }
 
 impl Prop for BaseProp {
-
     fn layer(&self) -> u32 {
         self.layer
     }
 
     fn draw(&mut self, ctx: &mut TickContext, space: &mut Space) {
-
         if self.despawn {
             return;
         }
 
         if self.destruction_material_handle.is_none() {
-            self.destruction_material_handle = Some(
-                ExclusiveMaterialHandle::new("materials/destruction")
-            )
+            self.destruction_material_handle =
+                Some(ExclusiveMaterialHandle::new("materials/destruction"))
         }
-        
+
         // this is majorly stupid
         let (texture, material) = if let TickContext::Client(client_ctx) = ctx {
             let texture = client_ctx.textures.get(&self.sprite_path);
@@ -128,41 +147,32 @@ impl Prop for BaseProp {
             let material = client_ctx.material_loader.get(&"materials/destruction");
             (texture, material)
         } else if let TickContext::Editor(editor_ctx) = ctx {
-
             let texture = editor_ctx.textures.get(&self.sprite_path);
             //let material = editor_ctx.material_loader.get_exclusive(self.destruction_material_handle.as_ref().unwrap());
             let material = editor_ctx.material_loader.get(&"materials/destruction");
             (texture, material)
-
         } else {
             todo!()
         };
 
-
-
         self.draw_mask(ctx, texture);
 
-        
         if let Some(mask) = self.mask.as_ref() {
-            
             ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::SetMaterialTexture(
-                    SetMaterialTextureParameters {
-                        material: material.clone(),
-                        texture_name: "Mask".to_string(),
-                        texture: mask.texture.clone(),
-                    }
-                )
+                self.layer,
+                DrawCommand::SetMaterialTexture(SetMaterialTextureParameters {
+                    material: material.clone(),
+                    texture_name: "Mask".to_string(),
+                    texture: mask.texture.clone(),
+                }),
             );
         }
-        
-        
+
         let body = space.rigid_body_set.get(self.rigid_body_handle).unwrap();
         let _collider = space.collider_set.get(self.collider_handle).unwrap();
         let macroquad_pos = rapier_to_macroquad(body.translation());
         let size = Vec2::new(texture.width() * self.scale, texture.height() * self.scale);
-        let pivot = Vec2::new(size.x , size.y);
+        let pivot = Vec2::new(size.x, size.y);
         let color = WHITE;
         if let Some(_lifespan) = self.lifespan {
             // if (lifespan - self.spawned.elapsed()).as_secs() <= 5 {
@@ -174,75 +184,70 @@ impl Prop for BaseProp {
         // only need to use material if there is a material
         if let Some(_) = self.mask.as_ref() {
             ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::UseMaterial(
-                    UseMaterialParameters {
-                        material: material.clone(),
-                    }
-                )
+                self.layer,
+                DrawCommand::UseMaterial(UseMaterialParameters {
+                    material: material.clone(),
+                }),
             );
         }
-
 
         //draw_rectangle(0., 0., 100., 100., BLACK);
 
         ctx.add_draw_command(
-            self.layer, 
-            DrawCommand::DrawTexture(
-                DrawTextureParameters {
-                    texture: self.sprite_path.clone(),
-                    position: Vec2 { 
-                        x: macroquad_pos.x, 
-                        y: macroquad_pos.y - pivot.y
-                    },
-                    color,
-                    params: DrawTextureParams {
-                        dest_size: Some(size),
-                        rotation: body.rotation().angle() * -1.,
-                        pivot: Some(macroquad_pos),
-                        ..Default::default()
-                    },
-                    
-                    
-                }
-            )
+            self.layer,
+            DrawCommand::DrawTexture(DrawTextureParameters {
+                texture: self.sprite_path.clone(),
+                position: Vec2 {
+                    x: macroquad_pos.x,
+                    y: macroquad_pos.y - pivot.y,
+                },
+                color,
+                params: DrawTextureParams {
+                    dest_size: Some(size),
+                    rotation: body.rotation().angle() * -1.,
+                    pivot: Some(macroquad_pos),
+                    ..Default::default()
+                },
+            }),
         );
 
         if let Some(mask) = &self.mask {
-
             // this material combines the destruction and rotate normal materials into one
             // we need to use it because:
             // 1. we cant use multiple materials at once
             // 2. we need the normal map to also be missing the pieces that the diffuse is
-            let material = ctx.material_loader().get("materials/rotate_normals_destruction");
+            let material = ctx
+                .material_loader()
+                .get("materials/rotate_normals_destruction");
             ctx.add_normal_map_draw_command(
-                0, 
-                0, 
+                0,
+                0,
                 UseMaterialParameters {
                     material: material.clone(),
-                }.into()
+                }
+                .into(),
             );
 
             ctx.add_normal_map_draw_command(
-                0, 
-                0, 
+                0,
+                0,
                 SetMaterialTextureParameters {
                     material,
                     texture_name: "Mask".to_string(),
                     texture: mask.texture.clone(),
-                }.into()
+                }
+                .into(),
             );
         }
 
-        
         ctx.add_normal_map_draw_command(
-            0, 
-            0, 
+            0,
+            0,
             DrawNormalParameters {
                 texture: "assets/box2_normal.png".into(),
-                position: Vec2 { 
-                    x: macroquad_pos.x, 
-                    y: macroquad_pos.y - pivot.y
+                position: Vec2 {
+                    x: macroquad_pos.x,
+                    y: macroquad_pos.y - pivot.y,
                 },
                 params: DrawTextureParams {
                     dest_size: Some(size),
@@ -250,34 +255,19 @@ impl Prop for BaseProp {
                     pivot: Some(macroquad_pos),
                     ..Default::default()
                 },
-            }.into()
+            }
+            .into(),
         );
 
-
         if let Some(_) = self.mask.as_ref() {
+            ctx.add_normal_map_draw_command(0, 0, NormalsCommand::UseDefaultMaterial);
+            ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
 
-            ctx.add_normal_map_draw_command(
-                0, 
-                0, 
-                NormalsCommand::UseDefaultMaterial
-            );
-            ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::UseDefaultMaterial
-            );
-
-            ctx.add_normal_map_draw_command(
-                0, 
-                0, 
-                NormalsCommand::Flush
-            );
+            ctx.add_normal_map_draw_command(0, 0, NormalsCommand::Flush);
         }
 
         let mut color = WHITE;
         color.a = 0.5;
-
-        
-
     }
 
     fn set_name(&mut self, name: &str) {
@@ -294,7 +284,13 @@ impl Prop for BaseProp {
         collider.set_mass(new_mass);
     }
 
-    fn update_menu(&mut self, space: &mut Space, camera_rect: &Rect, selected: bool, textures: &ClientTextureLoader) {
+    fn update_menu(
+        &mut self,
+        space: &mut Space,
+        camera_rect: &Rect,
+        selected: bool,
+        textures: &ClientTextureLoader,
+    ) {
         <BaseProp as EditorContextMenu>::update_menu(self, space, camera_rect, selected, textures);
     }
     fn name(&self) -> String {
@@ -330,18 +326,18 @@ impl Prop for BaseProp {
     }
 
     fn handle_bullet_impact(
-            &mut self,
-            ctx: &mut TickContext,
-            area_context: &mut AreaContext,
-            impact: &BulletImpactData,
-        ) {
+        &mut self,
+        ctx: &mut TickContext,
+        area_context: &mut AreaContext,
+        impact: &BulletImpactData,
+    ) {
         self.inner_handle_bullet_impact(ctx, area_context, impact);
     }
 
     fn save(&self, space: &Space) -> Box<dyn PropSave> {
         self.inner_save(space).into()
     }
-    
+
     fn last_ownership_change(&self) -> web_time::Instant {
         self.last_ownership_change
     }
@@ -381,7 +377,7 @@ impl Prop for BaseProp {
     fn last_received_position_update_mut(&mut self) -> &mut web_time::Instant {
         &mut self.last_ownership_change
     }
-    
+
     fn mark_despawn(&mut self) {
         self.despawn = true;
     }
@@ -389,26 +385,32 @@ impl Prop for BaseProp {
     fn draw_editor_context_menu(&self) {
         <BaseProp as EditorContextMenu>::draw_editor_context_menu(&self);
     }
-
-
-    
-    
 }
 
 // need to skip the mask render target in partialeq
 impl PartialEq for BaseProp {
     fn eq(&self, other: &Self) -> bool {
-        self.rigid_body_handle == other.rigid_body_handle && self.collider_handle == other.collider_handle && self.sprite_path == other.sprite_path && self.previous_velocity == other.previous_velocity && self.material == other.material && self.id == other.id && self.owner == other.owner && self.last_sound_play == other.last_sound_play && self.despawn == other.despawn && self.last_pos_update == other.last_pos_update && self.name == other.name && self.context_menu_data == other.context_menu_data && self.layer == other.layer && self.voxels_modified == other.voxels_modified && self.scale == other.scale && self.shader_material == other.shader_material
+        self.rigid_body_handle == other.rigid_body_handle
+            && self.collider_handle == other.collider_handle
+            && self.sprite_path == other.sprite_path
+            && self.previous_velocity == other.previous_velocity
+            && self.material == other.material
+            && self.id == other.id
+            && self.owner == other.owner
+            && self.last_sound_play == other.last_sound_play
+            && self.despawn == other.despawn
+            && self.last_pos_update == other.last_pos_update
+            && self.name == other.name
+            && self.context_menu_data == other.context_menu_data
+            && self.layer == other.layer
+            && self.voxels_modified == other.voxels_modified
+            && self.scale == other.scale
+            && self.shader_material == other.shader_material
     }
 }
 
-
 impl BaseProp {
-
-
     pub fn name(&self) -> String {
-
-
         self.name.clone()
     }
 
@@ -420,7 +422,7 @@ impl BaseProp {
         &mut self,
         new_owner: Owner,
         area_context: &AreaContext,
-        ctx: &mut TickContext
+        ctx: &mut TickContext,
     ) {
         self.owner = Some(new_owner);
 
@@ -431,41 +433,54 @@ impl BaseProp {
                 owner: Some(new_owner),
                 id: self.id,
                 area_id: *area_context.id,
-            }.into()
+            }
+            .into(),
         );
     }
 
-    pub fn draw_preview(&self, ctx: &mut TickContext, size: f32, draw_pos: Vec2, _prefabs: &Prefabs, color: Option<Color>, rotation: f32) {
-        draw_preview(ctx, size, draw_pos, color, rotation, &self.sprite_path, self.layer);
+    pub fn draw_preview(
+        &self,
+        ctx: &mut TickContext,
+        size: f32,
+        draw_pos: Vec2,
+        _prefabs: &Prefabs,
+        color: Option<Color>,
+        rotation: f32,
+    ) {
+        draw_preview(
+            ctx,
+            size,
+            draw_pos,
+            color,
+            rotation,
+            &self.sprite_path,
+            self.layer,
+        );
     }
 
-    pub fn get_preview_resolution(&self, size: f32, _prefabs: &Prefabs, textures: &ClientTextureLoader) -> Vec2 {
-
+    pub fn get_preview_resolution(
+        &self,
+        size: f32,
+        _prefabs: &Prefabs,
+        textures: &ClientTextureLoader,
+    ) -> Vec2 {
         get_preview_resolution(size, textures, &self.sprite_path)
     }
 
     /// Set the prop to kinematic if we dont own it
-    pub fn update_kinematic_state(
-        &mut self,
-        ctx: &TickContext,
-        space: &mut Space
-    ) {
-
-        let body = space.rigid_body_set.get_mut(self.rigid_body_handle).unwrap();
+    pub fn update_kinematic_state(&mut self, ctx: &TickContext, space: &mut Space) {
+        let body = space
+            .rigid_body_set
+            .get_mut(self.rigid_body_handle)
+            .unwrap();
 
         if let Some(owner) = self.owner {
             if owner != ctx.id() {
-
-
                 if body.body_type() != RigidBodyType::KinematicPositionBased {
                     body.set_body_type(RigidBodyType::KinematicPositionBased, true);
                 }
-
             } else {
-
                 if body.body_type() != self.rigid_body_type {
-
-
                     body.set_body_type(self.rigid_body_type, true);
                 }
             }
@@ -476,7 +491,6 @@ impl BaseProp {
             if body.body_type() != RigidBodyType::KinematicPositionBased {
                 body.set_body_type(RigidBodyType::KinematicPositionBased, true);
             }
-
         }
     }
 
@@ -486,9 +500,10 @@ impl BaseProp {
         ctx: &mut TickContext,
         space: &mut Space,
         impacted_voxels: &Vec<glamx::IVec2>,
-        props: &mut Vec<Box<dyn Prop>>
+        props: &mut Vec<Box<dyn Prop>>,
     ) -> Option<Vec<IVec2>> {
-        let voxels = space.collider_set
+        let voxels = space
+            .collider_set
             .get_mut(self.collider_handle)
             .unwrap()
             .shape_mut()
@@ -501,42 +516,45 @@ impl BaseProp {
 
         for voxel in impacted_voxels {
             let neighbors = [
-                glamx::IVec2 { x: voxel.x + 1, y: voxel.y},
-                glamx::IVec2 { x: voxel.x - 1, y: voxel.y},
-                glamx::IVec2 { x: voxel.x, y: voxel.y + 1},
-                glamx::IVec2 { x: voxel.x, y: voxel.y - 1}
+                glamx::IVec2 {
+                    x: voxel.x + 1,
+                    y: voxel.y,
+                },
+                glamx::IVec2 {
+                    x: voxel.x - 1,
+                    y: voxel.y,
+                },
+                glamx::IVec2 {
+                    x: voxel.x,
+                    y: voxel.y + 1,
+                },
+                glamx::IVec2 {
+                    x: voxel.x,
+                    y: voxel.y - 1,
+                },
             ];
 
             for neighbor in neighbors {
-
                 if let Some(voxel_state) = voxels.voxel_state(neighbor) {
                     if !voxel_state.is_empty() {
                         potential_island_seeds.insert(neighbor);
                     }
                 }
-
             }
         }
 
-        for (_idx, seed) in potential_island_seeds
-            .iter()
-            .enumerate() {
-
+        for (_idx, seed) in potential_island_seeds.iter().enumerate() {
             if global_visited_voxels.contains(&seed) {
                 continue;
             }
 
-            let new_island = flood_fill(
-                *seed,
-                &voxels
-            );
+            let new_island = flood_fill(*seed, &voxels);
 
             for voxel in &new_island {
                 global_visited_voxels.insert(*voxel);
             }
 
             islands.push(new_island);
-
         }
 
         if islands.len() <= 1 {
@@ -555,44 +573,42 @@ impl BaseProp {
                 impacted_voxels,
                 None,
                 false,
-                true
+                true,
             );
 
             ctx.send_network_packet(
                 NewProp {
                     prop: new_prop.inner_save(space).into(),
                     area_id,
-                }.into()
+                }
+                .into(),
             );
 
             // when we are breaking apart props here we are creating new base props, not the actual prop. this might cause problems
             props.push(Box::new(new_prop));
         }
 
-
         // Determine the new voxel state of this prop
 
-        let mut new_voxels: HashSet<IVec2> = space.collider_set
+        let mut new_voxels: HashSet<IVec2> = space
+            .collider_set
             .get_mut(self.collider_handle)
             .unwrap()
             .shape_mut()
             .as_voxels_mut()
             .unwrap()
             .voxels()
-            .filter_map(
-                |x|
-                {
-                    if !x.state.is_empty() {
-                        Some(x.grid_coords)
-                    } else {
-                        None
-                    }
+            .filter_map(|x| {
+                if !x.state.is_empty() {
+                    Some(x.grid_coords)
+                } else {
+                    None
                 }
-            ).collect();
+            })
+            .collect();
 
         for island in new_islands {
             for voxel_index in island {
-
                 // this makes sure we don't double remove an impacted voxel
                 if impacted_voxels.contains(&voxel_index) {
                     continue;
@@ -608,47 +624,30 @@ impl BaseProp {
             self.collider_handle,
             &mut space.island_manager,
             &mut space.rigid_body_set,
-            true
+            true,
         );
-
 
         let new_collider_handle = space.collider_set.insert_with_parent(
             ColliderBuilder::voxels(vec2(8., 8.), &new_voxels_vec),
             self.rigid_body_handle,
-            &mut space.rigid_body_set
+            &mut space.rigid_body_set,
         );
-
-
 
         self.collider_handle = new_collider_handle;
 
-        return Some(new_voxels_vec)
-
+        return Some(new_voxels_vec);
     }
 
-    fn get_impacted_voxels(
-        &self,
-        space: &Space,
-        impact: &BulletImpactData
-    ) -> Vec<ImpactedVoxel> {
-
+    fn get_impacted_voxels(&self, space: &Space, impact: &BulletImpactData) -> Vec<ImpactedVoxel> {
         self.get_voxel_world_positions(space)
             .filter(|(_, voxel_world_pos)| {
                 (voxel_world_pos - impact.intersection_point).length() < 10.
             })
-            .map(
-                |(voxel, world_pos)| {
-
-                    ImpactedVoxel {
-                        grid_coords: voxel.grid_coords,
-                        world_pos,
-                    }
-                    
-                }
-            )
+            .map(|(voxel, world_pos)| ImpactedVoxel {
+                grid_coords: voxel.grid_coords,
+                world_pos,
+            })
             .collect()
-
-
     }
     fn check_if_no_voxels(&self, space: &Space) -> bool {
         let collider = space.collider_set.get(self.collider_handle).unwrap();
@@ -667,13 +666,15 @@ impl BaseProp {
         area_context: &mut AreaContext,
         impact: &BulletImpactData,
     ) {
-
         // OPTIMIZATION IDEA
         // dont recreate the shape twice. i dont wanna type the rest out but you'll figure it out
 
-        if self.despawn {return}
+        if self.despawn {
+            return;
+        }
 
-        let rigid_body = area_context.space
+        let rigid_body = area_context
+            .space
             .rigid_body_set
             .get_mut(self.rigid_body_handle)
             .unwrap();
@@ -681,29 +682,31 @@ impl BaseProp {
         rigid_body.apply_impulse(
             glamx::Vec2::new(
                 impact.bullet_vector.x * 5000.,
-                impact.bullet_vector.y * 5000.
+                impact.bullet_vector.y * 5000.,
             ),
-            true
+            true,
         );
 
         let rotation = rigid_body.rotation().clone();
         let vels = rigid_body.vels().clone();
 
         // BECOME the owner if arent the owner!!!!!!!!!!!!! RARGHHHHHH
-        if let Some(owner) = self.owner && ctx.id() != owner {
+        if let Some(owner) = self.owner
+            && ctx.id() != owner
+        {
             self.force_owner_update_with_networking(ctx.id(), area_context, ctx);
         }
 
         let impacted_voxels = self.get_impacted_voxels(area_context.space, impact);
-        
+
         // this will probably never be zero
         if impacted_voxels.len() != 0 {
             self.voxels_modified = true;
         }
 
-        
-
-        let collider_voxels = area_context.space.collider_set
+        let collider_voxels = area_context
+            .space
+            .collider_set
             .get_mut(self.collider_handle)
             .unwrap()
             .shape_mut()
@@ -712,35 +715,32 @@ impl BaseProp {
 
         let mut impacted_voxels_grid_coords: Vec<glamx::IVec2> = impacted_voxels
             .iter()
-            .map(|impacted_voxel| {impacted_voxel.grid_coords})
+            .map(|impacted_voxel| impacted_voxel.grid_coords)
             .collect();
 
-
-        let mut new_voxels: Vec<glamx::IVec2> = collider_voxels.voxels()
+        let mut new_voxels: Vec<glamx::IVec2> = collider_voxels
+            .voxels()
             .filter(|voxel| !impacted_voxels_grid_coords.contains(&voxel.grid_coords))
             .map(|voxel| voxel.grid_coords)
-            .collect();        
+            .collect();
 
-        area_context.space.collider_set
+        area_context
+            .space
+            .collider_set
             .get_mut(self.collider_handle)
             .unwrap()
-            .set_shape(
-                SharedShape::voxels(glamx::vec2(8., 8.), &new_voxels)
-            );
-        
-        // spawn pixel physics objects 
-        for voxel in &impacted_voxels {
+            .set_shape(SharedShape::voxels(glamx::vec2(8., 8.), &new_voxels));
 
-            area_context.dissolved_pixels.push(
-                DissolvedPixel::new(
-                    Pose2::new(voxel.world_pos, rotation.angle()), 
-                    area_context.space, 
-                    WHITE, 
-                    8., 
-                    Some(10.), 
-                    Some(vels)
-                )
-            );
+        // spawn pixel physics objects
+        for voxel in &impacted_voxels {
+            area_context.dissolved_pixels.push(DissolvedPixel::new(
+                Pose2::new(voxel.world_pos, rotation.angle()),
+                area_context.space,
+                WHITE,
+                8.,
+                Some(10.),
+                Some(vels),
+            ));
         }
 
         // COPY THIS ABOVE??
@@ -751,13 +751,19 @@ impl BaseProp {
                 RemovePropUpdate {
                     prop_id: self.id,
                     area_id: *area_context.id,
-                }.into()
+                }
+                .into(),
             );
             return;
         }
 
-        if let Some(break_apart_new_voxels) = self.break_apart(*area_context.id, ctx, area_context.space, &impacted_voxels_grid_coords, area_context.props) {
-
+        if let Some(break_apart_new_voxels) = self.break_apart(
+            *area_context.id,
+            ctx,
+            area_context.space,
+            &impacted_voxels_grid_coords,
+            area_context.props,
+        ) {
             new_voxels = break_apart_new_voxels;
         }
 
@@ -770,28 +776,28 @@ impl BaseProp {
                 area_id: *area_context.id,
                 new_voxels: new_voxels,
                 removed_voxels: self.removed_voxels.clone(),
-            }.into()
+            }
+            .into(),
         );
-        if impacted_voxels.len() > 0 {
-
-
-        }
-
-
+        if impacted_voxels.len() > 0 {}
     }
-
-
-
 
     pub fn inner_despawn_callback(&mut self, space: &mut Space) {
-        space.rigid_body_set.remove(self.rigid_body_handle, &mut space.island_manager, &mut space.collider_set, &mut space.impulse_joint_set, &mut space.multibody_joint_set, true);
+        space.rigid_body_set.remove(
+            self.rigid_body_handle,
+            &mut space.island_manager,
+            &mut space.collider_set,
+            &mut space.impulse_joint_set,
+            &mut space.multibody_joint_set,
+            true,
+        );
     }
     pub fn from_prefab(prefab_path: String, space: &mut Space, textures: TextureLoader) -> Self {
-
         #[cfg(target_os = "linux")]
         let prefab_path = prefab_path.replace("\\", "/");
 
-        let prop_save: BasePropSave = serde_json::from_str(&read_to_string(prefab_path.to_string()).unwrap()).unwrap();
+        let prop_save: BasePropSave =
+            serde_json::from_str(&read_to_string(prefab_path.to_string()).unwrap()).unwrap();
 
         let prop = BaseProp::from_save(prop_save, space, textures);
 
@@ -804,15 +810,22 @@ impl BaseProp {
         space: &mut Space,
         dissolved_pixels: &mut Vec<DissolvedPixel>,
         ctx: Option<&mut ClientTickContext>,
-        area_id: AreaId
+        area_id: AreaId,
     ) {
-
-        let collider = space.collider_set.get(self.collider_handle).unwrap().clone();
-        let body = space.rigid_body_set.get(self.rigid_body_handle).unwrap().clone();
+        let collider = space
+            .collider_set
+            .get(self.collider_handle)
+            .unwrap()
+            .clone();
+        let body = space
+            .rigid_body_set
+            .get(self.rigid_body_handle)
+            .unwrap()
+            .clone();
         let body_translation = body.translation();
         let texture = textures.get(&self.sprite_path);
         let half_extents = collider.shape().as_cuboid().unwrap().half_extents;
-        let x_scale = (half_extents.x * 2.) / texture.width() ;
+        let x_scale = (half_extents.x * 2.) / texture.width();
         let y_scale = (half_extents.y * 2.) / texture.height();
         let texture_data = texture.get_texture_data();
         let total_pixel_count = texture.width() * texture.height();
@@ -854,7 +867,6 @@ impl BaseProp {
                     color.b += top_right_color.b;
 
                     pixel_count += 1;
-
                 }
 
                 color.r /= pixel_count as f32;
@@ -862,50 +874,48 @@ impl BaseProp {
                 color.b /= pixel_count as f32;
 
                 let translation = glamx::Vec2::new(
-                ((body_translation.x + (x as f32 * x_scale)) - half_extents.x) + 2.,
-                ((body_translation.y - (y as f32 * y_scale)) + half_extents.y) - 2.
+                    ((body_translation.x + (x as f32 * x_scale)) - half_extents.x) + 2.,
+                    ((body_translation.y - (y as f32 * y_scale)) + half_extents.y) - 2.,
                 );
 
-                let position = Pose2::new(
-                    translation,
-                    body.rotation().angle()
-                );
+                let position = Pose2::new(translation, body.rotation().angle());
 
-
-                dissolved_pixels.push(
-                    DissolvedPixel::new(
-                        position,
-                        space,
-                        color,
-                        x_scale,
-                        Some(collider.mass() / total_pixel_count),
-                        Some(*body.vels()),
-                    )
-                );
-
+                dissolved_pixels.push(DissolvedPixel::new(
+                    position,
+                    space,
+                    color,
+                    x_scale,
+                    Some(collider.mass() / total_pixel_count),
+                    Some(*body.vels()),
+                ));
             }
         }
 
         if let Some(ctx) = ctx {
-            ctx.network_io.send_network_packet(
-                NetworkPacket::DissolveProp(
-                    DissolveProp { prop_id: self.id, area_id: area_id }
-                )
-            );
+            ctx.network_io
+                .send_network_packet(NetworkPacket::DissolveProp(DissolveProp {
+                    prop_id: self.id,
+                    area_id: area_id,
+                }));
         }
     }
 
-
     pub fn play_impact_sound(&mut self, space: &Space, _ctx: &mut ClientTickContext) {
-        for contact_pair in space.narrow_phase.contact_graph().interactions().into_iter() {
-            if contact_pair.collider1 == self.collider_handle || contact_pair.collider2 == self.collider_handle {
+        for contact_pair in space
+            .narrow_phase
+            .contact_graph()
+            .interactions()
+            .into_iter()
+        {
+            if contact_pair.collider1 == self.collider_handle
+                || contact_pair.collider2 == self.collider_handle
+            {
                 // dbg!(&contact_pair.manifolds);
                 // dbg!(&contact_pair.total_impulse());
 
-                if contact_pair.total_impulse_magnitude() > 25000. && self.last_sound_play.elapsed().as_secs() > 1 {
-
-
-
+                if contact_pair.total_impulse_magnitude() > 25000.
+                    && self.last_sound_play.elapsed().as_secs() > 1
+                {
                     //play_sound_once(ctx.sounds.get(PathBuf::from("assets\\sounds\\crate\\tap.wav")));
 
                     self.last_sound_play = web_time::Instant::now();
@@ -919,48 +929,48 @@ impl BaseProp {
         ctx: &mut TickContext,
         space: &mut Space,
         area_id: AreaId,
-        _dissolved_pixels: &mut Vec<DissolvedPixel>
+        _dissolved_pixels: &mut Vec<DissolvedPixel>,
     ) {
-    
-
-        let _voxels = space.collider_set.get_mut(self.collider_handle).unwrap().shape_mut().as_voxels_mut().unwrap();
-
+        let _voxels = space
+            .collider_set
+            .get_mut(self.collider_handle)
+            .unwrap()
+            .shape_mut()
+            .as_voxels_mut()
+            .unwrap();
 
         // for voxel in voxels.voxels() {
 
         // }
 
-
         if let TickContext::Client(ctx) = ctx {
             self.play_impact_sound(space, ctx);
         }
 
+        let _current_velocity = *space
+            .rigid_body_set
+            .get(self.rigid_body_handle)
+            .unwrap()
+            .vels();
+        let current_position = space
+            .rigid_body_set
+            .get(self.rigid_body_handle)
+            .unwrap()
+            .position();
 
-        let _current_velocity = *space.rigid_body_set.get(self.rigid_body_handle).unwrap().vels();
-        let current_position = space.rigid_body_set.get(self.rigid_body_handle).unwrap().position();
-
-        if self.last_pos_update.elapsed().as_millis() > 16
-        && self.sync_physics {
-
-
-            let packet = NetworkPacket::PropPositionUpdate(
-                PropPositionUpdate {
-                    area_id,
-                    pos: *current_position,
-                    prop_id: self.id,
-                }
-            );
+        if self.last_pos_update.elapsed().as_millis() > 16 && self.sync_physics {
+            let packet = NetworkPacket::PropPositionUpdate(PropPositionUpdate {
+                area_id,
+                pos: *current_position,
+                prop_id: self.id,
+            });
 
             ctx.send_network_packet(packet);
-            
 
             self.last_sent_position_update = web_time::Instant::now();
 
             self.last_pos_update = web_time::Instant::now();
-
-
         }
-
 
         if let Some(lifespan) = self.lifespan {
             if self.spawned.elapsed() > lifespan {
@@ -970,18 +980,14 @@ impl BaseProp {
                     RemovePropUpdate {
                         prop_id: self.id,
                         area_id,
-                    }.into()
+                    }
+                    .into(),
                 );
             }
         }
     }
 
-    pub fn inner_tick(
-        &mut self,
-        area_context: &mut AreaContext,
-        ctx: &mut TickContext,
-    ) {
-        
+    pub fn inner_tick(&mut self, area_context: &mut AreaContext, ctx: &mut TickContext) {
         if self.despawn {
             return;
         }
@@ -993,45 +999,46 @@ impl BaseProp {
         }
         self.last_tick_removed_voxels = self.removed_voxels.clone();
 
-    
         self.update_kinematic_state(ctx, area_context.space);
 
         if let Some(owner) = self.owner {
             if owner == ctx.id() {
-                self.owner_tick(ctx, area_context.space, *area_context.id, area_context.dissolved_pixels);
+                self.owner_tick(
+                    ctx,
+                    area_context.space,
+                    *area_context.id,
+                    area_context.dissolved_pixels,
+                );
             }
         }
 
-        
-
-
-        let current_velocity = *area_context.space.rigid_body_set.get(self.rigid_body_handle).unwrap().vels();
+        let current_velocity = *area_context
+            .space
+            .rigid_body_set
+            .get(self.rigid_body_handle)
+            .unwrap()
+            .vels();
 
         self.previous_velocity = current_velocity;
-
-
-
-
     }
-    pub fn set_pos(
-        &mut self,
-        position: glamx::Pose2,
-        space: &mut Space
-    ) {
-        space.rigid_body_set.get_mut(self.rigid_body_handle).unwrap()
-        .set_position(
-            position,
-            true
-        );
+    pub fn set_pos(&mut self, position: glamx::Pose2, space: &mut Space) {
+        space
+            .rigid_body_set
+            .get_mut(self.rigid_body_handle)
+            .unwrap()
+            .set_position(position, true);
     }
 
     pub fn set_velocity(&mut self, velocity: RigidBodyVelocity<f32>, space: &mut Space) {
-
         if self.despawn {
             return;
         }
 
-        space.rigid_body_set.get_mut(self.rigid_body_handle).unwrap().set_vels(velocity, true);
+        space
+            .rigid_body_set
+            .get_mut(self.rigid_body_handle)
+            .unwrap()
+            .set_vels(velocity, true);
     }
 
     pub fn fragment_from_existing(
@@ -1042,23 +1049,21 @@ impl BaseProp {
         impacted_voxels: &Vec<glamx::IVec2>, // this is for a dumb fix
         lifespan: Option<web_time::Duration>,
         _collide_with_players: bool,
-        sync_physics: bool
-    ) -> Self { 
-
+        sync_physics: bool,
+    ) -> Self {
         let other_body = space.rigid_body_set.get(other.rigid_body_handle).unwrap();
 
         let body = space.rigid_body_set.insert(
             RigidBodyBuilder::dynamic()
                 .pose(*other_body.position())
                 .linvel(other_body.linvel())
-                .angvel(other_body.angvel())
+                .angvel(other_body.angvel()),
         );
-
 
         let collider_handle = space.collider_set.insert_with_parent(
             ColliderBuilder::voxels(vec2(8., 8.), &fragment_voxels),
             body,
-            &mut space.rigid_body_set
+            &mut space.rigid_body_set,
         );
 
         let other_collider = space.collider_set.get(other.collider_handle).unwrap();
@@ -1070,18 +1075,14 @@ impl BaseProp {
 
         for voxel in other_voxels.voxels() {
             // draw over voxels that are part of the other prop
-            if !fragment_voxels.contains(&voxel.grid_coords)  {
+            if !fragment_voxels.contains(&voxel.grid_coords) {
                 removed_voxels.push(voxel.grid_coords);
             }
         }
 
         removed_voxels.extend(&other.removed_voxels);
 
-
-
-
         Self {
-            
             last_tick_removed_voxels: other.last_tick_removed_voxels.clone(), // this feels like a problem but i dont know
             voxels_modified_last_tick: false, // initialized as true because we need draw_mask to run
             last_received_position_update: web_time::Instant::now(),
@@ -1111,35 +1112,30 @@ impl BaseProp {
             sync_physics,
             last_sent_position_update: web_time::Instant::now(),
             destruction_material_handle: None,
-
-
         }
     }
 
     #[deprecated]
     /// This is a legacy function that just wraps the saves .load() and then downcasts it
-    pub fn from_save(
-        save: BasePropSave,
-        space: &mut Space,
-        textures: TextureLoader,
-    ) -> Self {
-
-        save.load(space, textures).downcast_ref::<BaseProp>().unwrap().clone()
+    pub fn from_save(save: BasePropSave, space: &mut Space, textures: TextureLoader) -> Self {
+        save.load(space, textures)
+            .downcast_ref::<BaseProp>()
+            .unwrap()
+            .clone()
     }
 
     pub fn inner_save(&self, space: &Space) -> Box<dyn PropSave> {
-
         let body = space.rigid_body_set.get(self.rigid_body_handle).unwrap();
         let pos = body.position().clone();
 
         let collider = space.collider_set.get(self.collider_handle).unwrap();
         let mass = collider.mass();
 
-
         let voxels = if self.voxels_modified {
             let coords: Vec<IVec2> = collider
                 .shape()
-                .as_voxels().unwrap()
+                .as_voxels()
+                .unwrap()
                 .voxels()
                 .filter(|v| !v.state.is_empty())
                 .map(|v| v.grid_coords)
@@ -1165,114 +1161,70 @@ impl BaseProp {
             removed_voxels: self.removed_voxels.clone(),
             lifespan: self.lifespan,
             sync_physics: self.sync_physics,
-
         };
 
         Box::new(save)
     }
 
-    fn draw_mask(
-        &mut self,
-        ctx: &mut TickContext,
-        texture: &Texture2D
-    ) {
-
-
-
-
+    fn draw_mask(&mut self, ctx: &mut TickContext, texture: &Texture2D) {
         if self.voxels_modified == false {
-            return
+            return;
         }
 
-
-
         if self.mask.is_none() {
-            
-
             let mask = render_target(texture.width() as u32, texture.height() as u32);
 
-
             ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::SetCamera(
-                    SetCameraParameters {
-                        rect: Rect::new(0., 0., mask.texture.width(), mask.texture.height()),
-                        render_target: Some(mask.clone()),
-                    }
-                )
-            );
-        
-
-
-            ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::ClearBackground(
-                    ClearBackgroundParameters {
-                        color: WHITE,
-                    }
-                )
+                self.layer,
+                DrawCommand::SetCamera(SetCameraParameters {
+                    rect: Rect::new(0., 0., mask.texture.width(), mask.texture.height()),
+                    render_target: Some(mask.clone()),
+                }),
             );
 
             ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::ResetToDefaultCamera
+                self.layer,
+                DrawCommand::ClearBackground(ClearBackgroundParameters { color: WHITE }),
             );
 
+            ctx.add_draw_command(self.layer, DrawCommand::ResetToDefaultCamera);
 
-            self.mask = Some(
-                mask
-            )
+            self.mask = Some(mask)
         }
 
         let mask = self.mask.as_mut().unwrap();
 
-
-
         //log::debug!("Drawing new mask!");
 
-
-        // POTENTIAL FIX 
+        // POTENTIAL FIX
         // in the set_camera function there is like a flush thing maybe that will fix it!
-        
+
         if self.voxels_modified_last_tick == false {
-            ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::Flush
-            );
+            ctx.add_draw_command(self.layer, DrawCommand::Flush);
             return;
         }
 
         ctx.add_draw_command(
-            self.layer, 
-            DrawCommand::SetCamera(
-                SetCameraParameters {
-                    rect: Rect::new(0., 0., mask.texture.width(), mask.texture.height()),
-                    render_target: Some(mask.clone()),
-                }
-            )
+            self.layer,
+            DrawCommand::SetCamera(SetCameraParameters {
+                rect: Rect::new(0., 0., mask.texture.width(), mask.texture.height()),
+                render_target: Some(mask.clone()),
+            }),
         );
 
         ctx.add_draw_command(
-            self.layer, 
-            DrawCommand::ClearBackground(
-                ClearBackgroundParameters {
-                    color: WHITE,
-                }
-            )
+            self.layer,
+            DrawCommand::ClearBackground(ClearBackgroundParameters { color: WHITE }),
         );
-
 
         // if self.voxels_modified_last_tick == false {
         //     ctx.add_draw_command(
-        //         self.layer, 
+        //         self.layer,
         //         DrawCommand::ResetToDefaultCamera
         //     );
         // }
         //log::debug!("{}", self.removed_voxels.len());
         for removed_voxel in &self.removed_voxels {
-
-            
-
             // THIS MASK TEXTURE IS SCALED ALONGSIDE THE REAL TEXTURE SO THE VOXEL SIZE NEEDS TO BE DIVIDED TO KEEP IT CONSTANT
             //log::debug!("drawing masked voxel at x: {}, y: {}", removed_voxel.x * 8, removed_voxel.y * 8);
             // draw_rectangle(
@@ -1282,46 +1234,34 @@ impl BaseProp {
             //     8. / self.scale,
             //     BLACK
             // );
-            
 
             ctx.add_draw_command(
-                self.layer, 
-                DrawCommand::DrawRectangle(
-                    DrawRectangleParameters {
-                        position: Vec2 { 
-                            x: (removed_voxel.x as f32 * (8. / self.scale)), 
-                            y: ((((removed_voxel.y as f32 * (8. / self.scale)) * -1.) + texture.height()) - (8. / self.scale)) 
-                        },
-                        size: Vec2 { 
-                            x: 8. / self.scale, 
-                            y: 8. / self.scale
-                        },
-                        offset: None,
-                        rotation: None,
-                        color: Some(BLACK),
-                    }
-                )
+                self.layer,
+                DrawCommand::DrawRectangle(DrawRectangleParameters {
+                    position: Vec2 {
+                        x: (removed_voxel.x as f32 * (8. / self.scale)),
+                        y: ((((removed_voxel.y as f32 * (8. / self.scale)) * -1.)
+                            + texture.height())
+                            - (8. / self.scale)),
+                    },
+                    size: Vec2 {
+                        x: 8. / self.scale,
+                        y: 8. / self.scale,
+                    },
+                    offset: None,
+                    rotation: None,
+                    color: Some(BLACK),
+                }),
             );
-
         }
 
-        
-        ctx.add_draw_command(
-            self.layer, 
-            DrawCommand::ResetToDefaultCamera
-        );
-
-        
-
-        
-        
+        ctx.add_draw_command(self.layer, DrawCommand::ResetToDefaultCamera);
     }
 
     fn get_voxel_world_positions(
         &self,
-        space: &Space
+        space: &Space,
     ) -> impl Iterator<Item = (VoxelData, glamx::Vec2)> {
-
         let collider = space.collider_set.get(self.collider_handle).unwrap();
 
         let cos = collider.rotation().cos();
@@ -1332,36 +1272,45 @@ impl BaseProp {
             .as_voxels()
             .unwrap()
             .voxels()
-            .map(
-                move |voxel|
-                {   
-                    let rotated_x = voxel.center.x * cos - voxel.center.y * sin;
-                    let rotated_y = voxel.center.x * sin + voxel.center.y * cos;
+            .map(move |voxel| {
+                let rotated_x = voxel.center.x * cos - voxel.center.y * sin;
+                let rotated_y = voxel.center.x * sin + voxel.center.y * cos;
 
-                    let world_x = rotated_x + collider.translation().x;
-                    let world_y = rotated_y + collider.translation().y;
+                let world_x = rotated_x + collider.translation().x;
+                let world_y = rotated_y + collider.translation().y;
 
-                    (voxel, glamx::Vec2::new(world_x, world_y))
-                }
-            )
+                (voxel, glamx::Vec2::new(world_x, world_y))
+            })
     }
-
 }
 
 impl EditorContextMenu for BaseProp {
     fn object_bounding_box(&self, space: Option<&Space>) -> macroquad::prelude::Rect {
         let space = space.unwrap();
 
-        let pos = space.rigid_body_set.get(self.rigid_body_handle).unwrap().translation();
-        let size = space.collider_set.get(self.collider_handle).unwrap().shape().as_voxels().unwrap().local_aabb().half_extents();
+        let pos = space
+            .rigid_body_set
+            .get(self.rigid_body_handle)
+            .unwrap()
+            .translation();
+        let size = space
+            .collider_set
+            .get(self.collider_handle)
+            .unwrap()
+            .shape()
+            .as_voxels()
+            .unwrap()
+            .local_aabb()
+            .half_extents();
 
         let mpos = rapier_to_macroquad(pos);
 
         Rect::new(mpos.x - size.x, mpos.y - size.y, size.x * 2., size.y * 2.)
-
     }
 
-    fn context_menu_data_mut(&mut self) -> &mut Option<crate::editor_context_menu::EditorContextMenuData> {
+    fn context_menu_data_mut(
+        &mut self,
+    ) -> &mut Option<crate::editor_context_menu::EditorContextMenuData> {
         &mut self.context_menu_data
     }
 
@@ -1373,13 +1322,20 @@ impl EditorContextMenu for BaseProp {
         Some(&mut self.despawn)
     }
 
-    fn data_editor_export(&self, ctx: &crate::editor_context_menu::DataEditorContext) -> Option<String> {
-        serde_json::to_string_pretty(
-            &self.inner_save(ctx.space)
-        ).unwrap().into()
+    fn data_editor_export(
+        &self,
+        ctx: &crate::editor_context_menu::DataEditorContext,
+    ) -> Option<String> {
+        serde_json::to_string_pretty(&self.inner_save(ctx.space))
+            .unwrap()
+            .into()
     }
 
-    fn data_editor_import(&mut self, json: String, ctx: &mut crate::editor_context_menu::DataEditorContext) {
+    fn data_editor_import(
+        &mut self,
+        json: String,
+        ctx: &mut crate::editor_context_menu::DataEditorContext,
+    ) {
         let prop_save: BasePropSave = serde_json::from_str(&json).unwrap();
 
         *self = Self::from_save(prop_save, ctx.space, ctx.textures.into());
@@ -1388,25 +1344,16 @@ impl EditorContextMenu for BaseProp {
     fn layer(&mut self) -> Option<&mut u32> {
         Some(&mut self.layer)
     }
-
-
-
-
-
 }
-
-
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, Copy, PartialEq, Hash, Eq)]
 pub struct PropId {
-    id: u64
+    id: u64,
 }
 
 impl PropId {
     pub fn new() -> Self {
-        Self {
-            id: uuid_u64(),
-        }
+        Self { id: uuid_u64() }
     }
 }
 
@@ -1415,46 +1362,46 @@ impl PropId {
 pub struct StupidDissolvedPixelVelocityUpdate {
     pub area_id: AreaId,
     pub bullet_vector: glamx::Vec2,
-    pub weapon_pos: glamx::Vec2
+    pub weapon_pos: glamx::Vec2,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PropVelocityUpdate {
     pub velocity: RigidBodyVelocity<f32>,
     pub id: PropId,
-    pub area_id: AreaId
+    pub area_id: AreaId,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PropUpdateOwner {
     pub owner: Option<Owner>,
     pub id: PropId,
-    pub area_id: AreaId
+    pub area_id: AreaId,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct NewProp {
     pub prop: Box<dyn PropSave>,
-    pub area_id: AreaId
+    pub area_id: AreaId,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PropPositionUpdate {
     pub area_id: AreaId,
     pub pos: Pose2,
-    pub prop_id: PropId
+    pub prop_id: PropId,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct RemovePropUpdate {
     pub prop_id: PropId,
-    pub area_id: AreaId
+    pub area_id: AreaId,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DissolveProp {
     pub prop_id: PropId,
-    pub area_id: AreaId
+    pub area_id: AreaId,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -1462,7 +1409,7 @@ pub struct UpdatePropVoxels {
     pub prop_id: PropId,
     pub area_id: AreaId,
     pub new_voxels: Vec<glamx::IVec2>,
-    pub removed_voxels: Vec<glamx::IVec2> // there might be a better way to handle this
+    pub removed_voxels: Vec<glamx::IVec2>, // there might be a better way to handle this
 }
 
 /// Set individual prop voxel
@@ -1471,5 +1418,5 @@ pub struct SetPropVoxel {
     pub prop_id: PropId,
     pub area_id: AreaId,
     pub voxel_index: glamx::IVec2,
-    pub filled: bool
+    pub filled: bool,
 }

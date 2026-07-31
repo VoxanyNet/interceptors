@@ -1,12 +1,18 @@
-use std::{
-    fs::{self}, io, path::PathBuf, process::exit
-};
 use clap::Parser;
-use image::{GenericImageView, ImageReader};
-use interceptors_lib::{background::BackgroundSave, base_prop::Material, base_prop_save::BasePropSave, decoration::DecorationSave};
-use macroquad::math::{Vec2, vec2};
 use colored::Colorize;
+use image::{GenericImageView, ImageReader};
+use interceptors_lib::{
+    background::BackgroundSave, base_prop::Material, base_prop_save::BasePropSave,
+    decoration::DecorationSave,
+};
+use macroquad::math::{Vec2, vec2};
 use rapier2d::prelude::RigidBodyType;
+use std::{
+    fs::{self},
+    io,
+    path::PathBuf,
+    process::exit,
+};
 use strum::IntoEnumIterator;
 
 use crate::prefab_type::PrefabType;
@@ -21,7 +27,6 @@ struct Args {
     scale: Option<f32>,
     /// Input file
     asset_paths: Vec<String>,
-    
 }
 
 fn get_user_input() -> String {
@@ -48,14 +53,10 @@ fn parse_user_input<T: std::str::FromStr>(prompt: &str, error_message: &str) -> 
 fn error_print(message: String) {
     log::error!("{}", message);
 
-   get_user_input();
-
-
+    get_user_input();
 }
 
-
 fn main() {
-
     pretty_env_logger::init();
 
     let args = match Args::try_parse() {
@@ -63,33 +64,38 @@ fn main() {
         Err(error) => {
             error_print(format!("Parsing args error: {}", error));
             return;
-        },
+        }
     };
 
     log::info!("Converting {} assets...", args.asset_paths.len());
-    
+
     for asset_path in args.asset_paths {
         asset_to_prefab(asset_path, args.prefab_type, args.scale);
     }
 
     get_user_input();
-    
 }
 
 fn asset_to_prefab(asset_path: String, prefab_type: Option<PrefabType>, scale: Option<f32>) {
-
     let relative_path = match get_path_relative_to_assets_folder(asset_path) {
         Ok(relative_path) => relative_path,
         Err(()) => {
             error_print("Asset must exist in assets directory".to_string());
             return;
-        },
+        }
     };
 
     let prefab_type = match prefab_type {
         Some(prefab_type) => prefab_type,
         None => {
-            println!("{}", relative_path.to_string_lossy().to_string().bold().underline());
+            println!(
+                "{}",
+                relative_path
+                    .to_string_lossy()
+                    .to_string()
+                    .bold()
+                    .underline()
+            );
             println!("Select prefab type:");
             println!("({}){}", "D".blue().underline().bold(), "ecoration");
             println!("({}){}", "P".red().underline().bold(), "rop");
@@ -102,21 +108,21 @@ fn asset_to_prefab(asset_path: String, prefab_type: Option<PrefabType>, scale: O
                     error_print("Invalid prefab input".to_string());
                     exit(1)
                 }
-
             }
-        },
+        }
     };
-    
+
     let json_string = match prefab_type {
         PrefabType::Decoration => asset_to_decoration_prefab(&relative_path, scale),
         PrefabType::Prop => asset_to_prop(&relative_path, scale),
-        PrefabType::Background => asset_to_background(&relative_path, scale) ,
-    }.unwrap();
-    
+        PrefabType::Background => asset_to_background(&relative_path, scale),
+    }
+    .unwrap();
+
     // removes the parts in brackets
     // [assets]/example_directory/[asset.png]
     let prefab_directory_structure = relative_path
-        .parent() 
+        .parent()
         .unwrap()
         .components()
         .skip(1)
@@ -125,75 +131,58 @@ fn asset_to_prefab(asset_path: String, prefab_type: Option<PrefabType>, scale: O
     // add the parts in parenthesis
     // (prefabs)/(prefab_type)/example_directory
     let prefab_save_directory = match prefab_type {
-        PrefabType::Decoration => {
-            PathBuf::from("prefabs/decorations")
-        },
-        PrefabType::Prop => {
-            PathBuf::from("prefabs/generic_physics_props")
-        },
-        PrefabType::Background => {
-            PathBuf::from("prefabs/backgrounds")
-        },
-    }.join(prefab_directory_structure);
+        PrefabType::Decoration => PathBuf::from("prefabs/decorations"),
+        PrefabType::Prop => PathBuf::from("prefabs/generic_physics_props"),
+        PrefabType::Background => PathBuf::from("prefabs/backgrounds"),
+    }
+    .join(prefab_directory_structure);
 
-    // add the parts in parenthesis 
+    // add the parts in parenthesis
     // prefabs/prefab_type/example_directory/(asset_name).json
-    let prefab_save_path = prefab_save_directory
-        .join(
-            PathBuf::from(
-                format!(
-                    "{}.json", 
-                    relative_path.file_stem().unwrap().to_str().unwrap()
-                )
-            )
-        );
-    
+    let prefab_save_path = prefab_save_directory.join(PathBuf::from(format!(
+        "{}.json",
+        relative_path.file_stem().unwrap().to_str().unwrap()
+    )));
+
     fs::create_dir_all(prefab_save_directory).unwrap();
 
     println!("{}", &json_string);
-    println!("Press enter to save prefab to {}...", &prefab_save_path.to_string_lossy());
+    println!(
+        "Press enter to save prefab to {}...",
+        &prefab_save_path.to_string_lossy()
+    );
 
     get_user_input();
 
     fs::write(prefab_save_path, json_string).unwrap();
-
-
-    
 }
 
-fn asset_to_background(relative_path: &PathBuf, scale: Option<f32>) -> Result<String, serde_json::Error> {
-
+fn asset_to_background(
+    relative_path: &PathBuf,
+    scale: Option<f32>,
+) -> Result<String, serde_json::Error> {
     let (width, height) = get_image_dimensions(&relative_path);
 
     let scale: f32 = match scale {
-        Some(scale) => scale, 
-        None => {
-            loop {
-                println!("Enter scaling factor");
+        Some(scale) => scale,
+        None => loop {
+            println!("Enter scaling factor");
 
-                match get_user_input().parse::<f32>() {
-                    Ok(scale) => break scale,
-                    Err(_error) => {
-                        println!("Failed to parse scale input");
-                        continue;
-                    },
+            match get_user_input().parse::<f32>() {
+                Ok(scale) => break scale,
+                Err(_error) => {
+                    println!("Failed to parse scale input");
+                    continue;
                 }
             }
-            
         },
     };
-
-    
 
     let repeat: bool = loop {
         println!("Repeat? (y/n)");
         match get_user_input().as_str() {
-            "y" => {
-                break true
-            },
-            "n" => {
-                break false
-            }
+            "y" => break true,
+            "n" => break false,
             _ => {
                 println!("Invalid input");
                 continue;
@@ -209,7 +198,7 @@ fn asset_to_background(relative_path: &PathBuf, scale: Option<f32>) -> Result<St
             Err(_) => {
                 println!("Invalid parallax value");
                 continue;
-            },
+            }
         }
     };
 
@@ -230,17 +219,13 @@ fn asset_to_background(relative_path: &PathBuf, scale: Option<f32>) -> Result<St
 
     // let prefab_path = format!("prefabs/backgrounds/{}.json",&relative_path.file_stem().unwrap().to_string_lossy().to_string());
 
-
     // match fs::write(&prefab_path, save) {
     //     Ok(_) => todo!(),
     //     Err(error) => {error_print(format!("Error writing destination file '{}': {}", &prefab_path, error));},
     // }
 
     // log::info!("Successfully wrote prefab to: {}", prefab_path)
-
-    
-}   
-
+}
 
 fn asset_to_prop(relative_path: &PathBuf, scale: Option<f32>) -> Result<String, serde_json::Error> {
     let (width, height) = get_image_dimensions(&relative_path);
@@ -264,20 +249,18 @@ fn asset_to_prop(relative_path: &PathBuf, scale: Option<f32>) -> Result<String, 
             Err(_e) => {
                 println!("Failed to parse body type selection index");
                 continue;
-            },
+            }
         }
-    };  
+    };
 
     let body_type: &RigidBodyType = loop {
-
-        match body_types
-            .get(body_type_selection_index) {
-                Some(body_type) => break body_type,
-                None => {
-                    println!("Invalid body type selection");
-                    continue;
-                },
+        match body_types.get(body_type_selection_index) {
+            Some(body_type) => break body_type,
+            None => {
+                println!("Invalid body type selection");
+                continue;
             }
+        }
     };
 
     println!("Select material: ");
@@ -286,34 +269,34 @@ fn asset_to_prop(relative_path: &PathBuf, scale: Option<f32>) -> Result<String, 
         let material_string = material.to_string();
         println!("({}) {}", index.to_string().bold(), material_string);
     }
-    
+
     let prop_material_selection_index: usize = loop {
         match get_user_input().parse::<usize>() {
             Ok(index) => break index,
             Err(_e) => {
                 println!("Failed to parse prop material selection index");
                 continue;
-            },
-        }
-    };  
-
-    let prop_materials = Material::iter()
-        .collect::<Vec<Material>>();
-
-    let prop_material: &Material = loop {
-
-        match prop_materials
-            .get(prop_material_selection_index) {
-                Some(prop_material) => break prop_material,
-                None => {
-                    println!("Invalid prop material selection");
-                    continue;
-                },
             }
+        }
     };
 
-    
-    log::info!("Loaded {} with dimensions: {:?}", &relative_path.to_string_lossy(), (width, height));
+    let prop_materials = Material::iter().collect::<Vec<Material>>();
+
+    let prop_material: &Material = loop {
+        match prop_materials.get(prop_material_selection_index) {
+            Some(prop_material) => break prop_material,
+            None => {
+                println!("Invalid prop material selection");
+                continue;
+            }
+        }
+    };
+
+    log::info!(
+        "Loaded {} with dimensions: {:?}",
+        &relative_path.to_string_lossy(),
+        (width, height)
+    );
 
     let prop_save = BasePropSave {
         scale,
@@ -330,10 +313,9 @@ fn asset_to_prop(relative_path: &PathBuf, scale: Option<f32>) -> Result<String, 
         removed_voxels: vec![],
         lifespan: None,
         sync_physics: true,
-        
     };
 
-    return serde_json::to_string_pretty(&prop_save)
+    return serde_json::to_string_pretty(&prop_save);
 
     // println!("{}{} {}{} {}{} {}{}{}{}{}", "P".red(), "rop", "p".green(), "refab", "p".blue(), "review", "(", "p".red(), "p".green(), "p".blue(), ")");
     // println!("{}\n", save);
@@ -348,47 +330,44 @@ fn asset_to_prop(relative_path: &PathBuf, scale: Option<f32>) -> Result<String, 
     // }
 
     // log::info!("Successfully wrote prefab to: {}", prefab_path);
-
-    
 }
 
 fn get_image_dimensions(asset_path: &PathBuf) -> (u32, u32) {
-
     let img = match ImageReader::open(&asset_path) {
-        Ok(image_reader) => {
-            match image_reader.decode() {
-                Ok(img) => img,
-                Err(error) => {
-                    error_print(format!("Image decoding error: {}", error));
-                    
-                    exit(1);
-                },
+        Ok(image_reader) => match image_reader.decode() {
+            Ok(img) => img,
+            Err(error) => {
+                error_print(format!("Image decoding error: {}", error));
+
+                exit(1);
             }
         },
         Err(error) => {
-
             error_print(format!("Image opening error: {}", error));
 
             exit(1)
-        },
+        }
     };
 
-    
-
     img.dimensions()
-
 }
 
-fn asset_to_decoration_prefab(asset_path: &PathBuf, scale: Option<f32>) -> Result<String, serde_json::Error> {
-
+fn asset_to_decoration_prefab(
+    asset_path: &PathBuf,
+    scale: Option<f32>,
+) -> Result<String, serde_json::Error> {
     let (width, height) = get_image_dimensions(&asset_path);
 
-    log::info!("Loaded {} with dimensions: {:?}", &asset_path.to_string_lossy(), (width, height));
+    log::info!(
+        "Loaded {} with dimensions: {:?}",
+        &asset_path.to_string_lossy(),
+        (width, height)
+    );
 
     let scale: f32 = scale.unwrap_or_else(|| {
         parse_user_input("Enter scaling factor: ", "Failed to parse scaling factor")
     });
-    
+
     let decoration_save = DecorationSave {
         pos: Vec2::ZERO,
         size: Vec2::new(width as f32 * scale, height as f32 * scale),
@@ -398,9 +377,7 @@ fn asset_to_decoration_prefab(asset_path: &PathBuf, scale: Option<f32>) -> Resul
         layer: 0,
     };
 
-
-    return serde_json::to_string_pretty(&decoration_save)
-
+    return serde_json::to_string_pretty(&decoration_save);
 
     // we want to copy the directory structure from the assets folder but we gotta get rid of the assets/ part of the path
     // let mut prefab_save_path_structure: PathBuf = asset_path.components().skip(1).collect();
@@ -417,7 +394,6 @@ fn asset_to_decoration_prefab(asset_path: &PathBuf, scale: Option<f32>) -> Resul
     // }
 
     // log::info!("Successfully wrote prefab to: {}", prefab_path_string);
-
 }
 
 fn get_path_relative_to_assets_folder(asset_path: String) -> Result<PathBuf, ()> {

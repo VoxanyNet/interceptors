@@ -1,31 +1,34 @@
 use std::path::PathBuf;
 
-use macroquad::{color::WHITE, math::{Rect, Vec2}, texture::{draw_texture_ex, DrawTextureParams}, window::{screen_height, screen_width}};
+use macroquad::{
+    color::WHITE,
+    math::{Rect, Vec2},
+    texture::{DrawTextureParams, draw_texture_ex},
+    window::{screen_height, screen_width},
+};
 
 use crate::texture_loader::ClientTextureLoader;
 
 enum PhoneAnimationState {
     Opening,
     Closing,
-    Static
+    Static,
 }
 pub struct Phone {
     frame: i32,
     last_frame: web_time::Instant,
     animation_state: PhoneAnimationState,
-    open: bool
+    open: bool,
 }
 
 impl Phone {
-
     pub fn close(&mut self) {
-        
         self.animation_state = PhoneAnimationState::Closing;
     }
 
     pub fn open(&mut self) {
         self.animation_state = PhoneAnimationState::Opening;
-    }   
+    }
 
     pub fn toggle(&mut self) {
         match self.open {
@@ -35,21 +38,13 @@ impl Phone {
     }
 
     pub fn update_animation(&mut self) {
-
         // this should be less hard coded
 
         if self.last_frame.elapsed().as_secs_f32() > 0.05 {
-
             let frame_change = match self.animation_state {
-                PhoneAnimationState::Opening => {
-                    -1
-                },
-                PhoneAnimationState::Closing => {
-                    1
-                },
-                PhoneAnimationState::Static => {
-                    0
-                },
+                PhoneAnimationState::Opening => -1,
+                PhoneAnimationState::Closing => 1,
+                PhoneAnimationState::Static => 0,
             };
 
             self.frame += frame_change;
@@ -59,11 +54,10 @@ impl Phone {
                 self.open = true;
 
                 self.animation_state = PhoneAnimationState::Static
-
             } else {
                 self.open = false;
             }
-            
+
             if self.frame == 4 {
                 self.animation_state = PhoneAnimationState::Static
             }
@@ -77,7 +71,7 @@ impl Phone {
             frame: 4,
             last_frame: web_time::Instant::now(),
             animation_state: PhoneAnimationState::Static,
-            open: false
+            open: false,
         }
     }
 
@@ -89,17 +83,8 @@ impl Phone {
 
         let mut params = DrawTextureParams::default();
 
-        params.dest_size = Some(
-            Vec2::new(screen_width(), screen_height())
-        );
+        params.dest_size = Some(Vec2::new(screen_width(), screen_height()));
 
-        draw_texture_ex(
-            texture, 
-            0., 
-            0., 
-            WHITE,
-            params
-        );
-
+        draw_texture_ex(texture, 0., 0., WHITE, params);
     }
 }

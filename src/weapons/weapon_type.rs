@@ -2,7 +2,7 @@ use derive_more::From;
 
 use crate::{enemy::EnemyContext, player::PlayerContext};
 
-// in order to be an equipable weapon your weapon must be part of this enum 
+// in order to be an equipable weapon your weapon must be part of this enum
 // #[derive(PartialEq, Clone, Debug, From)]
 // pub enum WeaponType {
 //     Shotgun(Shotgun),
@@ -12,7 +12,7 @@ use crate::{enemy::EnemyContext, player::PlayerContext};
 // }
 
 // impl WeaponType {
-    
+
 //     pub fn fire_cooldown(&self) -> web_time::Duration {
 //         match self {
 //             WeaponType::Shotgun(shotgun) => shotgun.weapon.fire_cooldown,
@@ -52,7 +52,6 @@ use crate::{enemy::EnemyContext, player::PlayerContext};
 //             WeaponType::SMG(smg) => smg.preview_name()
 //         }
 //     }
-
 
 //     pub fn collider_handle(&self) -> Option<ColliderHandle> {
 //         match self {
@@ -125,8 +124,8 @@ use crate::{enemy::EnemyContext, player::PlayerContext};
 //         }
 //     }
 //     pub fn fire(
-//         &mut self, 
-//         ctx: &mut TickContext, 
+//         &mut self,
+//         ctx: &mut TickContext,
 //         area_context: &mut AreaContext,
 //         player_context: &mut ShooterContext
 //     ) {
@@ -155,10 +154,8 @@ use crate::{enemy::EnemyContext, player::PlayerContext};
 
 //}
 
-
 #[derive(From)]
 pub enum ShooterContext<'a> {
     PlayerContext(PlayerContext<'a>),
-    EnemyContext(EnemyContext<'a>)
+    EnemyContext(EnemyContext<'a>),
 }
-

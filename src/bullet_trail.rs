@@ -1,19 +1,20 @@
 use glamx::Vec2;
-use macroquad::{color::{Color, WHITE}, shapes::draw_line};
+use macroquad::{
+    color::{Color, WHITE},
+    shapes::draw_line,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{Owner, TickContext, area::AreaId, drawable::Drawable, rapier_to_macroquad, uuid_u64};
 
 #[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct BulletTrailId {
-    id: u64
+    id: u64,
 }
 
 impl BulletTrailId {
     pub fn new() -> Self {
-        Self {
-            id: uuid_u64(),
-        }
+        Self { id: uuid_u64() }
     }
 }
 
@@ -22,11 +23,10 @@ pub struct BulletTrail {
     end: glamx::Vec2,
     color: Color,
     pub owner: Owner,
-    id: BulletTrailId
+    id: BulletTrailId,
 }
 
 impl BulletTrail {
-
     pub fn tick(&mut self, ctx: &TickContext) {
         self.color.a -= 0.3 * ctx.last_tick_duration().as_secs_f32();
     }
@@ -44,13 +44,7 @@ impl BulletTrail {
         Self::new(save.start, save.end, None, save.owner)
     }
 
-    pub fn new(
-        start: glamx::Vec2,
-        end: glamx::Vec2,
-        color: Option<Color>,
-        owner: Owner
-    ) -> Self {
-
+    pub fn new(start: glamx::Vec2, end: glamx::Vec2, color: Option<Color>, owner: Owner) -> Self {
         let color = match color {
             Some(color) => color,
             None => {
@@ -58,18 +52,16 @@ impl BulletTrail {
                 color.a = 0.2;
 
                 color
-            },
+            }
         };
         Self {
             start,
             end,
             color,
             owner: owner.clone(),
-            id: BulletTrailId::new()
+            id: BulletTrailId::new(),
         }
     }
-
-    
 }
 
 #[async_trait::async_trait]
@@ -78,7 +70,14 @@ impl Drawable for BulletTrail {
         let start_pos = rapier_to_macroquad(self.start);
         let end_pos = rapier_to_macroquad(self.end);
 
-        draw_line(start_pos.x, start_pos.y, end_pos.x, end_pos.y, 5., self.color);
+        draw_line(
+            start_pos.x,
+            start_pos.y,
+            end_pos.x,
+            end_pos.y,
+            5.,
+            self.color,
+        );
     }
 
     fn draw_layer(&self) -> u32 {
@@ -90,11 +89,11 @@ pub struct BulletTrailSave {
     start: Vec2,
     end: Vec2,
     pub owner: Owner,
-    id: BulletTrailId
+    id: BulletTrailId,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct SpawnBulletTrail {
     pub area_id: AreaId,
-    pub save: BulletTrailSave
+    pub save: BulletTrailSave,
 }

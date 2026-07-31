@@ -1,8 +1,26 @@
 use std::path::PathBuf;
 
-use macroquad::{color::{Color, BLACK, GRAY, WHITE}, math::{Rect, Vec2}, texture::{render_target, DrawTextureParams, RenderTarget}};
+use macroquad::{
+    color::{BLACK, Color, GRAY, WHITE},
+    math::{Rect, Vec2},
+    texture::{DrawTextureParams, RenderTarget, render_target},
+};
 
-use crate::{ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineParameters, DrawTextParameters, DrawTextureDirectParameters, Owner, Prefabs, SetCameraParameters, TextureLoader, TickContext, base_prop::BaseProp, base_prop_save::BasePropSave, button::Button, drawable::Drawable, items::{Item, prop::prop_item::SimplePropItem}, mouse_world_pos, player::Player, prop::Prop, rapier_to_macroquad, space::Space};
+use crate::{
+    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineParameters,
+    DrawTextParameters, DrawTextureDirectParameters, Owner, Prefabs, SetCameraParameters,
+    TextureLoader, TickContext,
+    base_prop::BaseProp,
+    base_prop_save::BasePropSave,
+    button::Button,
+    drawable::Drawable,
+    items::{Item, prop::prop_item::SimplePropItem},
+    mouse_world_pos,
+    player::Player,
+    prop::Prop,
+    rapier_to_macroquad,
+    space::Space,
+};
 
 // #[derive(PartialEq, Clone, Debug, From)]
 // pub enum Item {
@@ -10,14 +28,11 @@ use crate::{ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineP
 //     Weapon(WeaponType)
 // }
 
-
 // #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 // pub enum ItemSave {
 //     Prop(BasePropSave),
 //     Weapon(WeaponTypeSave)
 // }
-
-
 
 // impl Item {
 
@@ -38,7 +53,7 @@ use crate::{ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineP
 //     pub fn from_save(item_save: ItemSave, space: &mut Space, textures: TextureLoader) -> Item {
 //         match item_save {
 //             ItemSave::Prop(prop_save) => Item::Prop(BaseProp::from_save(prop_save, space, textures)),
-//             ItemSave::Weapon(weapon_type_save) => Item::Weapon(WeaponType::from_save(space, weapon_type_save, None)) 
+//             ItemSave::Weapon(weapon_type_save) => Item::Weapon(WeaponType::from_save(space, weapon_type_save, None))
 //         }
 //     }
 //     pub fn draw_preview(&self, textures: &ClientTextureLoader, size: f32, draw_pos: Vec2, prefabs: &Prefabs, color: Option<Color>, rotation: f32) {
@@ -52,7 +67,7 @@ use crate::{ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineP
 //         match self {
 //             Item::Prop(prop_item) => prop_item.get_preview_resolution(size, prefabs, textures),
 //             Item::Weapon(weapon) => weapon.get_preview_resolution(size, textures)
-            
+
 //         }
 //     }
 
@@ -60,35 +75,40 @@ use crate::{ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineP
 //         match self {
 //             Item::Prop(prop) => prop.name(),
 //             Item::Weapon(weapon) => weapon.name()
-            
+
 //         }
 //     }
 // }
 pub struct StoreItem {
     cost: u32,
     item: Box<dyn Item>,
-    quantity: Option<u32>
-
+    quantity: Option<u32>,
 }
 
 impl StoreItem {
-    pub fn draw(&self, ctx: &mut TickContext, size: f32, layer: u32, draw_pos: Vec2, color: Option<Color>, rotation: f32) {
-        self.item.draw_preview(ctx, size, layer, draw_pos, color, rotation);
+    pub fn draw(
+        &self,
+        ctx: &mut TickContext,
+        size: f32,
+        layer: u32,
+        draw_pos: Vec2,
+        color: Option<Color>,
+        rotation: f32,
+    ) {
+        self.item
+            .draw_preview(ctx, size, layer, draw_pos, color, rotation);
     }
-
 }
 
 pub struct CategoryTab {
     button: Button,
     text: String,
     font: PathBuf,
-    active: bool
+    active: bool,
 }
 
 impl CategoryTab {
-
     pub fn new(text: impl ToString, pos: Vec2, font: PathBuf) -> Self {
-
         let text_length = text.to_string().len() as f32;
         Self {
             button: Button::new(
@@ -98,11 +118,11 @@ impl CategoryTab {
                     w: text_length * 13.,
                     h: 20.,
                 },
-                None
+                None,
             ),
             text: text.to_string(),
             font,
-            active: false
+            active: false,
         }
     }
     pub fn update(&mut self, mouse_pos: Vec2) {
@@ -110,7 +130,6 @@ impl CategoryTab {
     }
 
     pub fn draw(&self, ctx: &mut TickContext) {
-
         // draw_rectangle(self.button.rect.x, self.button.rect.y, self.button.rect.w, self.button.rect.h, Color {
         //     r: 1.,
         //     g: 1.,
@@ -119,82 +138,66 @@ impl CategoryTab {
         // });
 
         let color = match self.button.hovered {
-            true => {
-                WHITE
-            },
-            false => {
-                match self.active {
-                    true => WHITE,
-                    false => GRAY,
-                }
+            true => WHITE,
+            false => match self.active {
+                true => WHITE,
+                false => GRAY,
             },
         };
-
-
 
         let text_length = self.text.len() as f32;
 
         ctx.add_draw_command(
-            1, 
-            DrawCommand::DrawText(
-                DrawTextParameters {
-                    text: self.text.clone(),
-                    position: Vec2 {
-                        x: self.button.rect.x,
-                        y: self.button.rect.y + 20.,
-                    },
-                    font_size: Some(32),
-                    color: Some(color),
-                    font: Some(self.font.clone()),
-                    rotation: None,
-                }
-            )
+            1,
+            DrawCommand::DrawText(DrawTextParameters {
+                text: self.text.clone(),
+                position: Vec2 {
+                    x: self.button.rect.x,
+                    y: self.button.rect.y + 20.,
+                },
+                font_size: Some(32),
+                color: Some(color),
+                font: Some(self.font.clone()),
+                rotation: None,
+            }),
         );
 
-
         if self.active {
-
             ctx.add_draw_command(
-                1, 
-                DrawCommand::DrawLine(
-                    DrawLineParameters {
-                        start: Vec2 {
-                            x: self.button.rect.left(),
-                            y: self.button.rect.bottom() + 3.,
-                        },
-                        end: Vec2 {
-                            x: self.button.rect.left() + text_length * 13. + 3.,
-                            y: self.button.rect.bottom() + 3.,
-                        },
-                        thickness: 2.,
-                        color,
-                    }
-                )
+                1,
+                DrawCommand::DrawLine(DrawLineParameters {
+                    start: Vec2 {
+                        x: self.button.rect.left(),
+                        y: self.button.rect.bottom() + 3.,
+                    },
+                    end: Vec2 {
+                        x: self.button.rect.left() + text_length * 13. + 3.,
+                        y: self.button.rect.bottom() + 3.,
+                    },
+                    thickness: 2.,
+                    color,
+                }),
             );
-
         }
-        
     }
 }
 
 pub struct StoreCategory {
     pub items: Vec<StoreItem>,
     pub item_select_buttons: Vec<Button>,
-    pub pos: Vec2
+    pub pos: Vec2,
 }
 
 impl StoreCategory {
-
     pub fn new() -> Self {
         Self {
             items: Vec::new(),
             item_select_buttons: Vec::new(),
-            pos: Vec2::new(10., 35.)
+            pos: Vec2::new(10., 35.),
         }
     }
 
     pub fn insert_item(&mut self, item: StoreItem) {
-
         let pos = Vec2 {
             x: (40. * (self.items.len() % 7) as f32) + self.pos.x,
             y: (40. * (self.items.len() / 7) as f32) + self.pos.y,
@@ -202,31 +205,20 @@ impl StoreCategory {
 
         self.items.push(item);
 
-        self.item_select_buttons.push(
-            Button::new(
-                Rect::new(
-                    pos.x, 
-                    pos.y, 
-                    40., 
-                    40.
-                ),
-                None
-            )
-        );
+        self.item_select_buttons
+            .push(Button::new(Rect::new(pos.x, pos.y, 40., 40.), None));
     }
 
-    pub fn tick(&mut self, mouse_pos: Vec2, ) {
+    pub fn tick(&mut self, mouse_pos: Vec2) {
         for button in &mut self.item_select_buttons {
             button.update(mouse_pos);
         }
     }
 
     pub fn draw(&self, ctx: &mut TickContext) {
-
         let _hovered_button_color = Color::new(0.78, 0.78, 0.78, 0.5);
 
         for (index, item) in self.items.iter().enumerate() {
-
             let color = match self.item_select_buttons.get(index).unwrap().hovered {
                 true => WHITE,
                 false => Color::new(1.00, 1.00, 1.00, 0.8),
@@ -237,34 +229,23 @@ impl StoreCategory {
                 y: (40. * (index / 7) as f32) + self.pos.y,
             };
 
-            item.draw(
-                ctx,
-                36., 
-                1,
-                draw_pos, 
-                Some(color),
-                0.
-            );
+            item.draw(ctx, 36., 1, draw_pos, Some(color), 0.);
 
             if let Some(quantity) = item.quantity {
-
                 ctx.add_draw_command(
-                    1, 
-                    DrawCommand::DrawText(
-                        DrawTextParameters {
-                            text: quantity.to_string(),
-                            position: Vec2 {
-                                x: draw_pos.x,
-                                y: draw_pos.y + 24.,
-                            },
-                            font_size: Some(24),
-                            color: Some(WHITE),
-                            font: Some(PathBuf::from("assets/fonts/CutePixel.ttf")),
-                            rotation: None,
-                        }
-                    )
+                    1,
+                    DrawCommand::DrawText(DrawTextParameters {
+                        text: quantity.to_string(),
+                        position: Vec2 {
+                            x: draw_pos.x,
+                            y: draw_pos.y + 24.,
+                        },
+                        font_size: Some(24),
+                        color: Some(WHITE),
+                        font: Some(PathBuf::from("assets/fonts/CutePixel.ttf")),
+                        rotation: None,
+                    }),
                 );
- 
             };
         }
     }
@@ -280,91 +261,74 @@ pub struct Computer {
     pub category_tabs: Vec<CategoryTab>,
     pub selected_category: usize,
     pub item_categories: Vec<StoreCategory>,
-    pub render_target: Option<RenderTarget> // server cant initialize render targets 
+    pub render_target: Option<RenderTarget>, // server cant initialize render targets
 }
 
-
 impl Computer {
-
-    pub fn new(prefabs: &Prefabs, space:&mut crate::space::Space, pos: glamx::Pose2, texures: TextureLoader) -> Self {
-        
+    pub fn new(
+        prefabs: &Prefabs,
+        space: &mut crate::space::Space,
+        pos: glamx::Pose2,
+        texures: TextureLoader,
+    ) -> Self {
         let save: BasePropSave = serde_json::from_str(
-            &prefabs.get_prefab_data("prefabs\\generic_physics_props\\computer.json")
-        ).unwrap();
+            &prefabs.get_prefab_data("prefabs\\generic_physics_props\\computer.json"),
+        )
+        .unwrap();
 
-        let mut prop = BaseProp::from_save(
-            save, 
-            space,
-            texures.clone()
-        );
+        let mut prop = BaseProp::from_save(save, space, texures.clone());
 
         prop.set_pos(pos, space);
 
         let mut available_items = Vec::new();
 
-        available_items.push(
-            StoreItem {
-                cost: 20,
-                item: Box::new(SimplePropItem::WoodenBox),
-                quantity: None
-            }
-        );
+        available_items.push(StoreItem {
+            cost: 20,
+            item: Box::new(SimplePropItem::WoodenBox),
+            quantity: None,
+        });
 
-        available_items.push(
-            StoreItem {
-                cost: 20,
-                item: Box::new(SimplePropItem::WoodenBox),
-                quantity: None
-            }
-        );
+        available_items.push(StoreItem {
+            cost: 20,
+            item: Box::new(SimplePropItem::WoodenBox),
+            quantity: None,
+        });
 
         let mut category_tabs = Vec::new();
 
-        category_tabs.push(
-            CategoryTab::new(
-                "STRU", 
-                Vec2::new(0., 0.), 
-                "assets/fonts/CutePixel.ttf".into()
-                
-            )
-        );
+        category_tabs.push(CategoryTab::new(
+            "STRU",
+            Vec2::new(0., 0.),
+            "assets/fonts/CutePixel.ttf".into(),
+        ));
 
-        category_tabs.push(
-            CategoryTab::new(
-                "WEAP", 
-                Vec2::new(65., 0.), 
-                "assets/fonts/CutePixel.ttf".into()
-                
-            )
-        );
+        category_tabs.push(CategoryTab::new(
+            "WEAP",
+            Vec2::new(65., 0.),
+            "assets/fonts/CutePixel.ttf".into(),
+        ));
 
         let mut item_categories: Vec<StoreCategory> = Vec::new();
 
         let mut structures_category = StoreCategory::new();
 
         for _ in 0..10 {
-            structures_category.insert_item(
-                StoreItem {
-                    cost: 20,
-                    item: Box::new(SimplePropItem::WoodenBox),
-                    quantity: None
-                }
-            );
+            structures_category.insert_item(StoreItem {
+                cost: 20,
+                item: Box::new(SimplePropItem::WoodenBox),
+                quantity: None,
+            });
         }
 
         for _ in 0..10 {
-            structures_category.insert_item(
-                StoreItem {
-                    cost: 20,
-                    item: Box::new(SimplePropItem::WoodenBox),
-                    quantity: Some(1)
-                }
-            );
+            structures_category.insert_item(StoreItem {
+                cost: 20,
+                item: Box::new(SimplePropItem::WoodenBox),
+                quantity: Some(1),
+            });
         }
 
         item_categories.push(structures_category);
-        
-        
 
         Self {
             prop,
@@ -377,14 +341,16 @@ impl Computer {
             category_tabs,
             selected_category: 0,
             item_categories,
-            render_target: None
+            render_target: None,
         }
     }
 
-    
-    pub fn tick(&mut self, ctx: &mut ClientTickContext, players: &mut Vec<Player>, space:&crate::space::Space) {
-
-
+    pub fn tick(
+        &mut self,
+        ctx: &mut ClientTickContext,
+        players: &mut Vec<Player>,
+        space: &crate::space::Space,
+    ) {
         let mouse_pos = self.get_mouse_pos(&ctx.camera_rect);
 
         for (index, tab) in self.category_tabs.iter_mut().enumerate() {
@@ -395,7 +361,7 @@ impl Computer {
             }
         }
 
-        // need to inform the rest of the tabs that they are not active 
+        // need to inform the rest of the tabs that they are not active
         for (index, tab) in self.category_tabs.iter_mut().enumerate() {
             if index != self.selected_category {
                 tab.active = false;
@@ -404,42 +370,45 @@ impl Computer {
             }
         }
 
-        self.item_categories.get_mut(self.selected_category).unwrap().tick(mouse_pos);
+        self.item_categories
+            .get_mut(self.selected_category)
+            .unwrap()
+            .tick(mouse_pos);
 
-        
+        let controlled_player = players
+            .iter()
+            .find(|player| player.owner == Owner::ClientId(*ctx.client_id));
 
-        let controlled_player = players.iter().find(|player| {player.owner == Owner::ClientId(*ctx.client_id)});
-
-        let computer_pos = space.rigid_body_set.get(self.prop.rigid_body_handle).unwrap().position();
+        let computer_pos = space
+            .rigid_body_set
+            .get(self.prop.rigid_body_handle)
+            .unwrap()
+            .position();
 
         if let Some(controlled_player) = controlled_player {
+            let player_pos = space
+                .rigid_body_set
+                .get(controlled_player.body.body_handle)
+                .unwrap()
+                .position();
 
-            let player_pos = space.rigid_body_set.get(controlled_player.body.body_handle).unwrap().position();
-
-            let controlled_player_distance: glamx::Vec2 = computer_pos.translation - player_pos.translation;
+            let controlled_player_distance: glamx::Vec2 =
+                computer_pos.translation - player_pos.translation;
 
             if controlled_player_distance.length() > 200. {
-
                 if self.active {
                     self.activated_time = web_time::Instant::now()
                 }
 
                 self.active = false;
-    
-            }  
-
-            else {
+            } else {
                 // only set this is we werent already active
                 if !self.active {
                     self.activated_time = web_time::Instant::now();
                 }
 
                 self.active = true;
-            }     
-
-            
-
-            
+            }
         }
 
         let macroquad_pos = rapier_to_macroquad(computer_pos.translation);
@@ -447,10 +416,8 @@ impl Computer {
         if self.active {
             self.screen_pos = Vec2 {
                 x: macroquad_pos.x - 160.,
-                y: (macroquad_pos.y - 150.) - 
-                    (
-                        90. * (self.activated_time.elapsed().as_secs_f32() / 0.15).clamp(0.001, 1.)
-                    ),
+                y: (macroquad_pos.y - 150.)
+                    - (90. * (self.activated_time.elapsed().as_secs_f32() / 0.15).clamp(0.001, 1.)),
             };
 
             self.screen_size = Vec2 {
@@ -462,27 +429,23 @@ impl Computer {
         if !self.active {
             self.screen_pos = Vec2 {
                 x: macroquad_pos.x - 160.,
-                y: (macroquad_pos.y - 150.) -
-                    (
-                        (1. - ((self.activated_time.elapsed().as_secs_f32() / 0.15).clamp(0.001, 1.))) * 90.
-                    ),
+                y: (macroquad_pos.y - 150.)
+                    - ((1.
+                        - ((self.activated_time.elapsed().as_secs_f32() / 0.15).clamp(0.001, 1.)))
+                        * 90.),
             };
 
             self.screen_size = Vec2 {
                 x: 320.,
-                y: (1. - ((self.activated_time.elapsed().as_secs_f32() / 0.15).clamp(0.001, 1.))) * 180. ,
+                y: (1. - ((self.activated_time.elapsed().as_secs_f32() / 0.15).clamp(0.001, 1.)))
+                    * 180.,
             };
         }
-        
-
-
-
     }
 
     pub fn get_mouse_pos(&self, camera_rect: &Rect) -> Vec2 {
-
         let mouse_pos = mouse_world_pos(camera_rect);
-        
+
         Vec2 {
             x: mouse_pos.x - self.screen_pos.x,
             y: mouse_pos.y - self.screen_pos.y,
@@ -494,7 +457,11 @@ impl Computer {
     pub fn draw(&mut self, ctx: &mut TickContext, space: &mut Space) {
         self.prop.draw(ctx, space);
 
-        let _prop_pos = space.rigid_body_set.get(self.prop.rigid_body_handle).unwrap().position();
+        let _prop_pos = space
+            .rigid_body_set
+            .get(self.prop.rigid_body_handle)
+            .unwrap()
+            .position();
 
         let mut color = BLACK;
 
@@ -505,31 +472,23 @@ impl Computer {
             None => {
                 self.render_target = Some(render_target(320, 180));
                 self.render_target.clone().unwrap()
-            },
+            }
         };
 
         let camera_rect = Rect::new(0., 0., 320., 180.);
 
         ctx.add_draw_command(
-            self.prop.layer, 
-            DrawCommand::SetCamera(
-                SetCameraParameters {
-                    rect: camera_rect,
-                    render_target: Some(render_target.clone()),
-                }
-            )
+            self.prop.layer,
+            DrawCommand::SetCamera(SetCameraParameters {
+                rect: camera_rect,
+                render_target: Some(render_target.clone()),
+            }),
         );
 
-    
         ctx.add_draw_command(
-            self.prop.layer, 
-            DrawCommand::ClearBackground(
-                ClearBackgroundParameters {
-                    color,
-                }
-            )
+            self.prop.layer,
+            DrawCommand::ClearBackground(ClearBackgroundParameters { color }),
         );
-      
 
         //draw_rectangle(0., 0., 20., 20., RED);
 
@@ -538,7 +497,7 @@ impl Computer {
         //     font_size: 32,
         //     color: WHITE,
         //     ..Default::default()
-            
+
         // });
 
         for category_tab in &self.category_tabs {
@@ -548,35 +507,26 @@ impl Computer {
         let selected_item_category = self.item_categories.get(self.selected_category).unwrap();
 
         selected_item_category.draw(ctx);
-        
-        ctx.add_draw_command(
-            self.prop.layer, 
-            DrawCommand::ResetToDefaultCamera
-        );
+
+        ctx.add_draw_command(self.prop.layer, DrawCommand::ResetToDefaultCamera);
 
         ctx.add_draw_command(
-            self.prop.layer, 
-            DrawCommand::DrawTextureDirect(
-                DrawTextureDirectParameters {
-                    texture: render_target.texture.clone(),
-                    position: Vec2 {
-                        x: self.screen_pos.x,
-                        y: self.screen_pos.y,
-                    },
-                    color: WHITE,
-                    params: DrawTextureParams {
-                        dest_size: Some(self.screen_size),
-                        ..Default::default()
-                    },
-                }
-            )
+            self.prop.layer,
+            DrawCommand::DrawTextureDirect(DrawTextureDirectParameters {
+                texture: render_target.texture.clone(),
+                position: Vec2 {
+                    x: self.screen_pos.x,
+                    y: self.screen_pos.y,
+                },
+                color: WHITE,
+                params: DrawTextureParams {
+                    dest_size: Some(self.screen_size),
+                    ..Default::default()
+                },
+            }),
         );
-
-
     }
 }
-
-
 
 // #[async_trait::async_trait]
 // impl Drawable for Computer {
@@ -607,8 +557,7 @@ impl Computer {
 
 //         set_camera(&camera);
 
-    
-//         clear_background(color);        
+//         clear_background(color);
 
 //         let _font = draw_context.fonts.get(PathBuf::from("assets/fonts/CutePixel.ttf"));
 
@@ -619,7 +568,7 @@ impl Computer {
 //         //     font_size: 32,
 //         //     color: WHITE,
 //         //     ..Default::default()
-            
+
 //         // });
 
 //         for category_tab in &self.category_tabs {
@@ -629,15 +578,14 @@ impl Computer {
 //         let selected_item_category = self.item_categories.get(self.selected_category).unwrap();
 
 //         selected_item_category.draw(draw_context.textures, draw_context.prefabs, draw_context.fonts);
-        
 
 //         // set the camera back
 //         set_camera(draw_context.default_camera);
 
 //         draw_texture_ex(
-//             &camera.render_target.unwrap().texture, 
-//             self.screen_pos.x, 
-//             self.screen_pos.y, 
+//             &camera.render_target.unwrap().texture,
+//             self.screen_pos.x,
+//             self.screen_pos.y,
 //             WHITE,
 //             DrawTextureParams {
 //                 dest_size: Some(self.screen_size),

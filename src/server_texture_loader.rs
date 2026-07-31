@@ -5,10 +5,9 @@ use image::{DynamicImage, load_from_memory};
 
 use crate::normalize_path;
 
-
 #[derive(Clone)]
 pub struct ServerTextureLoader {
-    pub cache: FxHashMap<PathBuf, DynamicImage>
+    pub cache: FxHashMap<PathBuf, DynamicImage>,
 }
 
 impl Default for ServerTextureLoader {
@@ -18,30 +17,24 @@ impl Default for ServerTextureLoader {
 }
 
 impl ServerTextureLoader {
-
     pub fn new() -> Self {
-        ServerTextureLoader { cache: FxHashMap::default() }
+        ServerTextureLoader {
+            cache: FxHashMap::default(),
+        }
     }
 
     pub fn load(&mut self, texture_path: PathBuf, bytes: &[u8]) {
-
         if !self.cache.contains_key(&texture_path) {
-
             let texture = load_from_memory(bytes).unwrap();
 
             self.cache.insert(texture_path.clone(), texture);
-
         }
     }
-    pub fn get(&self, texture_path: &PathBuf) -> &DynamicImage  {   
-
+    pub fn get(&self, texture_path: &PathBuf) -> &DynamicImage {
         let normalized_path = normalize_path(texture_path);
 
         //log::debug!("Loading texture: {:?}", normalized_path);
 
         self.cache.get(&normalized_path).unwrap()
-
     }
-
-    
 }

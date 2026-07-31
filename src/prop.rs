@@ -4,8 +4,15 @@ use downcast_rs::{Downcast, impl_downcast};
 use macroquad::math::Rect;
 use rapier2d::prelude::{ColliderHandle, RigidBodyHandle};
 
-use crate::{Owner, TickContext, area::AreaContext, base_prop::{Material, PropId}, prop_save::PropSave, space::Space, texture_loader::ClientTextureLoader, weapons::bullet_impact_data::BulletImpactData};
-
+use crate::{
+    Owner, TickContext,
+    area::AreaContext,
+    base_prop::{Material, PropId},
+    prop_save::PropSave,
+    space::Space,
+    texture_loader::ClientTextureLoader,
+    weapons::bullet_impact_data::BulletImpactData,
+};
 
 impl_downcast!(Prop);
 pub trait Prop: Downcast {
@@ -33,18 +40,24 @@ pub trait Prop: Downcast {
     fn removed_voxels_mut(&mut self) -> &mut Vec<glamx::IVec2>;
     fn voxels_modified(&self) -> &bool;
     fn voxels_modified_mut(&mut self) -> &mut bool;
-    fn set_pos(&mut self, position: glamx::Pose2,  space: &mut Space) {
-        space.rigid_body_set.get_mut(self.rigid_body_handle()).unwrap()
-            .set_position(
-                position,
-                true
-            );
+    fn set_pos(&mut self, position: glamx::Pose2, space: &mut Space) {
+        space
+            .rigid_body_set
+            .get_mut(self.rigid_body_handle())
+            .unwrap()
+            .set_position(position, true);
     }
     fn last_received_position_update(&self) -> web_time::Instant;
     fn last_received_position_update_mut(&mut self) -> &mut web_time::Instant;
     fn mark_despawn(&mut self);
     fn draw_editor_context_menu(&self); // maybe we should actually use the trait 
-    fn update_menu(&mut self, space: &mut Space, camera_rect: &Rect, selected: bool, textures: &ClientTextureLoader);
+    fn update_menu(
+        &mut self,
+        space: &mut Space,
+        camera_rect: &Rect,
+        selected: bool,
+        textures: &ClientTextureLoader,
+    );
     fn set_mass(&self, space: &mut Space, new_mass: f32);
     fn set_material(&mut self, new_material: Material);
     fn set_name(&mut self, name: &str);

@@ -1,12 +1,42 @@
 use std::{collections::HashMap, path::PathBuf, str::FromStr};
 
 use glamx::{Pose2, Vec2, vec2};
-use macroquad::{color::WHITE, input::{KeyCode, is_key_released}};
+use macroquad::{
+    color::WHITE,
+    input::{KeyCode, is_key_released},
+};
 use noise::{NoiseFn, Perlin};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ClientId, ClientTickContext, Light, Owner, Prefabs, SwapIter, TextureLoader, TickContext, ambiance::{Ambiance, AmbianceSave}, background::{Background, BackgroundSave}, base_prop::{BaseProp, NewProp, PropId}, base_prop_save::BasePropSave, bullet_trail::BulletTrail, clip::{Clip, ClipSave}, compound_test::CompoundTest, computer::Computer, decoration::{Decoration, DecorationSave}, dissolved_pixel::DissolvedPixel, drawable::Drawable, dropped_item::{DroppedItem, DroppedItemSave}, enemy::{Enemy, EnemySave, NewEnemyUpdate}, player::{Facing, NewPlayer, Player, PlayerSave}, prop::Prop, prop_save::PropSave, rapier_mouse_world_pos, selectable_object_id::{SelectableObject, SelectableObjectId}, sound_loader::SoundLoader, space::Space, tile::{Tile, TileSave}, updates::NetworkPacket, uuid_u64, weapons::{bullet_impact_data::BulletImpactData, smg::weapon::SMG, weapon::weapon::WeaponOwner}};
+    ClientId, ClientTickContext, Light, Owner, Prefabs, SwapIter, TextureLoader, TickContext,
+    ambiance::{Ambiance, AmbianceSave},
+    background::{Background, BackgroundSave},
+    base_prop::{BaseProp, NewProp, PropId},
+    base_prop_save::BasePropSave,
+    bullet_trail::BulletTrail,
+    clip::{Clip, ClipSave},
+    compound_test::CompoundTest,
+    computer::Computer,
+    decoration::{Decoration, DecorationSave},
+    dissolved_pixel::DissolvedPixel,
+    drawable::Drawable,
+    dropped_item::{DroppedItem, DroppedItemSave},
+    enemy::{Enemy, EnemySave, NewEnemyUpdate},
+    player::{Facing, NewPlayer, Player, PlayerSave},
+    prop::Prop,
+    prop_save::PropSave,
+    rapier_mouse_world_pos,
+    selectable_object_id::{SelectableObject, SelectableObjectId},
+    sound_loader::SoundLoader,
+    space::Space,
+    tile::{Tile, TileSave},
+    updates::NetworkPacket,
+    uuid_u64,
+    weapons::{
+        bullet_impact_data::BulletImpactData, smg::weapon::SMG, weapon::weapon::WeaponOwner,
+    },
+};
 
 macro_rules! test {
     ($s:ident) => {
@@ -16,14 +46,12 @@ macro_rules! test {
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
 pub struct AreaId {
-    id: u64
+    id: u64,
 }
 
 impl AreaId {
     pub fn new() -> Self {
-        Self {
-            id: uuid_u64()
-        }
+        Self { id: uuid_u64() }
     }
 }
 pub struct Area {
@@ -51,7 +79,7 @@ pub struct Area {
     pub compound_test: Vec<CompoundTest>,
     pub tiles: Vec<Vec<Option<Tile>>>,
     pub impact_points: Vec<glamx::Vec2>,
-    pub bullet_impact_queue: Vec<BulletImpactData>
+    pub bullet_impact_queue: Vec<BulletImpactData>,
 }
 
 pub struct WaveData {
@@ -63,7 +91,7 @@ pub struct WaveData {
     total_size: u32,
     spawned_this_wave: u32,
     batch_interval: web_time::Duration,
-    active: bool
+    active: bool,
 }
 
 impl WaveData {
@@ -77,26 +105,23 @@ impl WaveData {
             total_size: 10,
             spawned_this_wave: 0,
             batch_interval: web_time::Duration::from_secs_f32(5.),
-            active: false
-
+            active: false,
         }
     }
 }
 
-impl Area { 
-    
+impl Area {
     pub fn tick(&mut self, ctx: &mut TickContext) {
-
-        
-        
-
         ctx.push_debug_string(format!("Body count: {:?}", self.space.rigid_body_set.len()));
         let then = web_time::Instant::now();
         self.space.step(ctx.last_tick_duration());
         if let TickContext::Client(ctx) = ctx {
-            ctx.debug_strings.push(format!("Space tick: {:?}", then.elapsed()));
-            ctx.debug_strings.push(format!("Prop count: {:?}", self.props.len()));
-            ctx.debug_strings.push(format!("Dissolved pixels: {}", self.dissolved_pixels.len()));
+            ctx.debug_strings
+                .push(format!("Space tick: {:?}", then.elapsed()));
+            ctx.debug_strings
+                .push(format!("Prop count: {:?}", self.props.len()));
+            ctx.debug_strings
+                .push(format!("Dissolved pixels: {}", self.dissolved_pixels.len()));
         }
 
         if let TickContext::Client(ctx) = ctx {
@@ -106,33 +131,27 @@ impl Area {
             self.debug_spawn_enemy(ctx);
 
             if is_key_released(KeyCode::C) {
-
                 let mos_pos = rapier_mouse_world_pos(ctx.camera_rect);
                 let pixel_pos = Pose2::new(mos_pos, 0.);
 
-                self.dissolved_pixels.push(
-                    DissolvedPixel::new(
-                        pixel_pos, 
-                        &mut self.space, 
-                        WHITE, 
-                        10., 
-                        Some(10.), 
-                        None
-                    )
-                );
+                self.dissolved_pixels.push(DissolvedPixel::new(
+                    pixel_pos,
+                    &mut self.space,
+                    WHITE,
+                    10.,
+                    Some(10.),
+                    None,
+                ));
             }
         };
 
         self.handle_bullet_impacts(ctx);
-        
+
         let then = web_time::Instant::now();
         self.tick_entities(ctx);
         ctx.push_debug_string(format!("Tick entities: {:?}", then.elapsed()));
         self.despawn_entities(ctx);
-        
     }
-
-
 
     pub fn tick_entities(&mut self, ctx: &mut TickContext) {
         self.tick_enemies(ctx);
@@ -140,9 +159,9 @@ impl Area {
         self.tick_props(ctx);
         ctx.push_debug_string(format!("Tick props: {:?}", then.elapsed()));
         self.tick_dissolved_pixels();
-        self.tick_bullet_trails(ctx); 
+        self.tick_bullet_trails(ctx);
         let then = web_time::Instant::now();
-        self.tick_players(ctx); 
+        self.tick_players(ctx);
         ctx.push_debug_string(format!("Tick players: {:?}", then.elapsed()));
 
         // might want to make this server + client side eventually
@@ -151,27 +170,15 @@ impl Area {
             self.tick_computer(client_ctx);
             ctx.push_debug_string(format!("Tick computer: {:?}", then.elapsed()));
         }
-        
     }
 
-    
-    pub fn draw(
-        &mut self, 
-        ctx: &mut TickContext
-    ) {
-
+    pub fn draw(&mut self, ctx: &mut TickContext) {
         for decoration in &self.decorations {
             decoration.draw(ctx)
         }
 
-
-  
-
         for prop in &mut self.props {
-
             prop.draw(ctx, &mut self.space);
-
-    
         }
 
         for background in &mut self.backgrounds {
@@ -202,9 +209,6 @@ impl Area {
             dissolved_pixel.draw(ctx, &self.space);
         }
 
-    
-
-    
         //self.computer.draw()
 
         // backgrounds are handled seperately because they are always drawn below everything and dont have a layer
@@ -216,24 +220,19 @@ impl Area {
         // gl_use_material(material);
         // draw_rectangle(0., 0., 5000., 5000., WHITE);
         // gl_use_default_material();
-
-
-
     }
 
     pub fn draw_hud(&self, ctx: &mut TickContext) {
-
         for player in &self.players {
             player.draw_hud(ctx);
         }
     }
 
     pub fn tick_enemies(&mut self, ctx: &mut TickContext) {
-
         //let mut wasted_time = Duration::ZERO;
 
         //let enemies_vec_ptr = &mut self.enemies as *mut Vec<Enemy>;
-        
+
         //let then = Instant::now();
         let mut enemy_iter = SwapIter::new(&mut self.enemies);
         //wasted_time += then.elapsed();
@@ -269,23 +268,16 @@ impl Area {
                 bullet_impact_queue: &mut self.bullet_impact_queue,
             };
 
-            enemy.tick(
-                ctx,
-                &mut area_context
-            );
+            enemy.tick(ctx, &mut area_context);
 
             enemy_iter.restore(enemy);
-
         }
-
     }
 
     pub fn tick_props(&mut self, ctx: &mut TickContext) {
-
         let mut props_iter = SwapIter::new(&mut self.props);
 
         while props_iter.not_done() {
-
             let (props, mut prop) = props_iter.next();
 
             let mut area_context = AreaContext {
@@ -317,8 +309,7 @@ impl Area {
 
             prop.tick(&mut area_context, ctx);
 
-            props_iter.restore(prop);;;;;; // i loveeee semicolons
-            
+            props_iter.restore(prop); // i loveeee semicolons
         }
     }
 
@@ -332,12 +323,11 @@ impl Area {
         for bullet_trail in &mut self.bullet_trails {
             bullet_trail.tick(ctx);
         }
-    } 
-    
-    pub fn tick_players(&mut self, ctx: &mut TickContext) {
+    }
 
+    pub fn tick_players(&mut self, ctx: &mut TickContext) {
         let mut players_iter = SwapIter::new(&mut self.players);
-        
+
         while players_iter.not_done() {
             let (players, mut player) = players_iter.next();
 
@@ -365,12 +355,9 @@ impl Area {
                 compound_test: &mut self.compound_test,
                 tiles: &mut self.tiles,
                 impact_points: &mut self.impact_points,
-                bullet_impact_queue: &mut self.bullet_impact_queue
+                bullet_impact_queue: &mut self.bullet_impact_queue,
             };
-            player.client_tick(
-                ctx, 
-                &mut area_context
-            );
+            player.client_tick(ctx, &mut area_context);
 
             players_iter.restore(player);
         }
@@ -382,38 +369,34 @@ impl Area {
         }
     }
 
-
-    pub fn get_selectable_object_mut(&mut self, selectable_object_id: SelectableObjectId) -> Option<SelectableObject<'_>> {
+    pub fn get_selectable_object_mut(
+        &mut self,
+        selectable_object_id: SelectableObjectId,
+    ) -> Option<SelectableObject<'_>> {
         match selectable_object_id {
             SelectableObjectId::Decoration(decoration_index) => {
                 if let Some(decoration) = self.decorations.get_mut(decoration_index) {
-                    Some(
-                        SelectableObject::Decoration(decoration)
-                    )
+                    Some(SelectableObject::Decoration(decoration))
                 } else {
                     None
                 }
-            },
-            SelectableObjectId::Tile(_location) => {
-                None
-            },
+            }
+            SelectableObjectId::Tile(_location) => None,
             SelectableObjectId::Prop(prop_id) => {
-                if let Some(prop) = self.props.iter_mut().find(|prop| {prop.id() == prop_id}) {
+                if let Some(prop) = self.props.iter_mut().find(|prop| prop.id() == prop_id) {
                     Some(SelectableObject::Prop(prop))
                 } else {
                     None
                 }
-            },
+            }
             SelectableObjectId::Clip(clip_index) => {
                 if let Some(clip) = self.clips.get_mut(clip_index) {
-                    Some(
-                        SelectableObject::Clip(clip)
-                    )
+                    Some(SelectableObject::Clip(clip))
                 } else {
                     None
                 }
-            },
-                    }
+            }
+        }
     }
 
     pub fn get_tile_at_position_mut(&mut self, tile_pos: Vec2) -> Option<&mut Tile> {
@@ -424,18 +407,17 @@ impl Area {
     }
 
     pub fn get_tile_index(&mut self, index: (usize, usize)) -> Option<&mut Tile> {
-        if let Some(column) =  self.tiles.get_mut(index.0) {
+        if let Some(column) = self.tiles.get_mut(index.0) {
             if let Some(tile) = column.get_mut(index.1) {
-                return tile.as_mut()
+                return tile.as_mut();
             } else {
-                return  None;
+                return None;
             }
         } else {
-            return  None;
+            return None;
         }
     }
     pub fn generate_terrain(&mut self, seed: u32) {
-
         let perlin = Perlin::new(seed); // seed = 0
         let world_width = 256;
         let world_height = 64;
@@ -448,39 +430,34 @@ impl Area {
 
         for x in 0..world_width {
             let noise_val = perlin.get([x as f64 / scale_factor, 0.0]);
-            let height = ((noise_val + 1.0) / 2.0 * world_height as f64 * height_multiplier) as usize + 20;
+            let height =
+                ((noise_val + 1.0) / 2.0 * world_height as f64 * height_multiplier) as usize + 20;
 
             for y in 0..world_height {
                 if y <= height {
                     terrain[x][y] = true;
                 } else {
-                    terrain[x][y] = false; 
+                    terrain[x][y] = false;
                 }
             }
         }
 
         for x in 0..world_width {
-            
             for y in 0..world_height {
-
                 if terrain[x][y] {
-
-                    self.tiles[x].insert(y, Some(Tile::new(PathBuf::from_str("assets/dirt.png").unwrap())));
-                    
+                    self.tiles[x].insert(
+                        y,
+                        Some(Tile::new(PathBuf::from_str("assets/dirt.png").unwrap())),
+                    );
                 }
             }
         }
-
-
-
     }
     pub fn empty() -> Self {
-
         let world_height = 500;
         let world_width = 500;
-    
-        Self {
 
+        Self {
             spawn_point: Vec2::ZERO,
             space: Space::new(),
             decorations: Vec::new(),
@@ -512,14 +489,14 @@ impl Area {
     // pub fn get_drawable_objects_self(&self) -> Vec<&dyn Drawable> {
     //     // there are some situations in which we need to maintain ownership of self so thats why these methods are split
     //     Self::get_drawable_objects(
-    //         &self.backgrounds, 
-    //         &self.decorations, 
-    //         &self.props, 
-    //         &self.dropped_items, 
-    //         &self.computer, 
-    //         &self.players, 
-    //         &self.enemies, 
-    //         &self.dissolved_pixels, 
+    //         &self.backgrounds,
+    //         &self.decorations,
+    //         &self.props,
+    //         &self.dropped_items,
+    //         &self.computer,
+    //         &self.players,
+    //         &self.enemies,
+    //         &self.dissolved_pixels,
     //         &self.bullet_trails,
     //         &self.clips
     //     )
@@ -537,7 +514,7 @@ impl Area {
     //     clips: &'a Vec<Clip>
     // ) -> Vec<&'a dyn Drawable> {
     //     let mut drawable_objects: Vec<&dyn Drawable> = vec![];
-        
+
     //     for background in backgrounds {
     //         drawable_objects.push(background);
     //     }
@@ -583,7 +560,7 @@ impl Area {
     //     clips: &'a mut Vec<Clip>
     // ) -> Vec<&'a mut dyn Drawable> {
     //     let mut drawable_objects: Vec<&mut dyn Drawable> = vec![];
-        
+
     //     for decoration in decorations {
     //         drawable_objects.push(decoration);
     //     }
@@ -598,8 +575,7 @@ impl Area {
     //     // }
     //     // for player in players {
     //     //     drawable_objects.push(player);
-            
-            
+
     //     // }
     //     // for enemy in enemies {
     //     //     drawable_objects.push(enemy);
@@ -617,7 +593,6 @@ impl Area {
     //     drawable_objects
     // }
 
-
     // pub fn designate_master(&mut self, server_io: &mut ServerIO) {
     //     if self.master == None {
     //         if let Some(player) = self.players.get(0) {
@@ -629,168 +604,132 @@ impl Area {
     //                         area_id: self.id,
     //                         master: self.master.unwrap().clone(),
     //                     }
-    //                 ), 
+    //                 ),
     //             );
     //         }
     //     }
     // }
 
     pub fn spawn_player(&mut self, ctx: &mut ClientTickContext) {
-
         let mouse_pos = rapier_mouse_world_pos(&ctx.camera_rect);
 
         let player = Player::new(
-            Pose2::new(
-                glamx::vec2(mouse_pos.x, mouse_pos.y),
-                0.
-            ), 
-            &mut self.space, 
+            Pose2::new(glamx::vec2(mouse_pos.x, mouse_pos.y), 0.),
+            &mut self.space,
             Owner::ClientId(*ctx.client_id),
             ctx.textures.into(),
         );
 
-        ctx.network_io.send_network_packet(
-            NetworkPacket::NewPlayer(
-                NewPlayer {
-                    player: player.save(&mut self.space),
-                    area_id: self.id,
-                }
-            )
-        );
+        ctx.network_io
+            .send_network_packet(NetworkPacket::NewPlayer(NewPlayer {
+                player: player.save(&mut self.space),
+                area_id: self.id,
+            }));
 
         self.players.push(player);
     }
 
     pub fn debug_spawn_prop(&mut self, ctx: &mut ClientTickContext) {
-
         if is_key_released(KeyCode::E) {
-            
-            let prefab_save: BasePropSave = serde_json::from_str(&ctx.prefabs.get_prefab_data("prefabs\\generic_physics_props\\box2.json")).unwrap();
+            let prefab_save: BasePropSave = serde_json::from_str(
+                &ctx.prefabs
+                    .get_prefab_data("prefabs\\generic_physics_props\\box2.json"),
+            )
+            .unwrap();
 
-            let mut new_prop = BaseProp::from_save(prefab_save, &mut self.space, ctx.textures.into());
+            let mut new_prop =
+                BaseProp::from_save(prefab_save, &mut self.space, ctx.textures.into());
 
             new_prop.owner = Some(Owner::ClientId(*ctx.client_id));
 
             let mouse_pos = rapier_mouse_world_pos(&ctx.camera_rect);
 
             new_prop.set_pos(
-                Pose2::new(
-                    vec2(mouse_pos.x, mouse_pos.y),
-                    0.
-                ), 
-                &mut self.space
+                Pose2::new(vec2(mouse_pos.x, mouse_pos.y), 0.),
+                &mut self.space,
             );
 
-
-            ctx.network_io.send_network_packet(
-                NetworkPacket::NewProp(
-                    NewProp
-                    {
-                        prop: new_prop.inner_save(&mut self.space).into(), 
-                        area_id: self.id
-                    }
-                )
-            );
+            ctx.network_io
+                .send_network_packet(NetworkPacket::NewProp(NewProp {
+                    prop: new_prop.inner_save(&mut self.space).into(),
+                    area_id: self.id,
+                }));
 
             self.props.push(Box::new(new_prop));
         }
     }
 
     pub fn debug_spawn_enemy(&mut self, ctx: &mut ClientTickContext) {
-
         if !is_key_released(KeyCode::T) {
             return;
         }
         let mouse_pos = rapier_mouse_world_pos(&ctx.camera_rect);
-        
-        let enemy = Enemy::new( 
-            Pose2::new(
-                mouse_pos,
-                0.
-            ), 
-            crate::Owner::Server, 
-            &mut self.space, 
+
+        let enemy = Enemy::new(
+            Pose2::new(mouse_pos, 0.),
+            crate::Owner::Server,
+            &mut self.space,
             None,
-            ctx.textures.into()
+            ctx.textures.into(),
         );
 
-        ctx.network_io.send_network_packet(crate::updates::NetworkPacket::NewEnemyUpdate(
-            NewEnemyUpdate {
-                area_id: self.id,
-                enemy: enemy.save(&mut self.space),
-            }
-        ));
+        ctx.network_io
+            .send_network_packet(crate::updates::NetworkPacket::NewEnemyUpdate(
+                NewEnemyUpdate {
+                    area_id: self.id,
+                    enemy: enemy.save(&mut self.space),
+                },
+            ));
 
         self.enemies.push(enemy);
     }
 
     // the player should be spawned by the server - this is temporary
-    pub fn spawn_player_if_not_in_game(
-        &mut self, ctx: &mut ClientTickContext
-    ) {
-
-        match self.players.iter().find(|player| player.owner == Owner::ClientId(*ctx.client_id)) {
+    pub fn spawn_player_if_not_in_game(&mut self, ctx: &mut ClientTickContext) {
+        match self
+            .players
+            .iter()
+            .find(|player| player.owner == Owner::ClientId(*ctx.client_id))
+        {
             Some(_) => return,
             None => {
-
                 let mut player = Player::new(
-                    Pose2::new(
-                        self.spawn_point,
-                        0.
-                    ), 
-                    &mut self.space, 
+                    Pose2::new(self.spawn_point, 0.),
+                    &mut self.space,
                     Owner::ClientId(*ctx.client_id),
-                    ctx.textures.into()
+                    ctx.textures.into(),
                 );
-            
-                ctx.network_io.send_network_packet(
-                    NetworkPacket::NewPlayer(
-                        NewPlayer {
-                            player: player.save(&self.space),
-                            area_id: self.id,
-                        }
-                    )
-                );
-                
+
+                ctx.network_io
+                    .send_network_packet(NetworkPacket::NewPlayer(NewPlayer {
+                        player: player.save(&self.space),
+                        area_id: self.id,
+                    }));
+
                 player.inventory.try_insert_into_inventory(
-                    Box::new(
-                        SMG::new(
-                            WeaponOwner::Player(player.id), 
-                            Some(player.body.body_handle), 
-                            Facing::Left
-                        )
-                    ), 
-                    ctx, 
-                    self.id, 
-                    &mut self.space, 
-                    player.id
+                    Box::new(SMG::new(
+                        WeaponOwner::Player(player.id),
+                        Some(player.body.body_handle),
+                        Facing::Left,
+                    )),
+                    ctx,
+                    self.id,
+                    &mut self.space,
+                    player.id,
                 );
 
-
-                self.players.push(
-                    player
-                );
-
-                
-
-                
-
-                
-            },
+                self.players.push(player);
+            }
         }
     }
 
     pub fn start_ambiance(&mut self, sounds: &mut SoundLoader) {
-        
         for ambiance in &mut self.ambiance {
             ambiance.start_if_stopped(sounds);
-
-
         }
     }
 
     pub fn wave_logic(&mut self, ctx: &mut ClientTickContext) {
-
         // end wave
         if self.wave_data.spawned_this_wave >= self.wave_data.total_size {
             self.wave_data.wave_end = web_time::Instant::now();
@@ -798,13 +737,10 @@ impl Area {
             self.wave_data.spawned_this_wave = 0;
 
             self.wave_data.active = false;
-
-            
         }
 
         // start new wave
-        if self.wave_data.wave_end.elapsed().as_secs_f32() > 5. && self.wave_data.active == false  {
-
+        if self.wave_data.wave_end.elapsed().as_secs_f32() > 5. && self.wave_data.active == false {
             self.wave_data.wave += 1;
 
             self.wave_data.batch_size += 2;
@@ -817,112 +753,83 @@ impl Area {
         }
 
         // spawn batch
-        if self.wave_data.active && self.wave_data.last_batch_spawn.elapsed() > self.wave_data.batch_interval && self.enemies.len() == 0 {
-
+        if self.wave_data.active
+            && self.wave_data.last_batch_spawn.elapsed() > self.wave_data.batch_interval
+            && self.enemies.len() == 0
+        {
             for i in 0..self.wave_data.batch_size {
-
                 let enemy = Enemy::new(
-                    Pose2::new(
-                        glamx::vec2(2400. + (i as f32 * 50.), 200.),
-                        0.
-                    ), 
-                    crate::Owner::Server, 
-                    &mut self.space, 
+                    Pose2::new(glamx::vec2(2400. + (i as f32 * 50.), 200.), 0.),
+                    crate::Owner::Server,
+                    &mut self.space,
                     None,
-                    ctx.textures.into()
+                    ctx.textures.into(),
                 );
 
-                ctx.network_io.send_network_packet(
-                    NetworkPacket::NewEnemyUpdate(
-                        NewEnemyUpdate {
-                            area_id: self.id,
-                            enemy: enemy.save(&mut self.space),
-                        }
-                    )
-                );
-                self.enemies.push(
-                    enemy
-                );
+                ctx.network_io
+                    .send_network_packet(NetworkPacket::NewEnemyUpdate(NewEnemyUpdate {
+                        area_id: self.id,
+                        enemy: enemy.save(&mut self.space),
+                    }));
+                self.enemies.push(enemy);
             }
 
             self.wave_data.last_batch_spawn = web_time::Instant::now();
-          
         }
     }
 
     pub fn despawn_entities(&mut self, ctx: &mut TickContext) {
-        self.dropped_items.retain_mut(
-            |dropped_item|
-            {
-                if !dropped_item.despawn {
-                    return true;
-                }
-
-                dropped_item.despawn_callback(&mut self.space);
-
-                false
+        self.dropped_items.retain_mut(|dropped_item| {
+            if !dropped_item.despawn {
+                return true;
             }
-        );
 
-    
-        self.props.retain_mut(
-            |prop|
-            {
-                if !prop.should_despawn() {
-                    return true;
-                }
+            dropped_item.despawn_callback(&mut self.space);
 
-                prop.despawn_callback(&mut self.space);
+            false
+        });
 
-                false
+        self.props.retain_mut(|prop| {
+            if !prop.should_despawn() {
+                return true;
             }
-        );
-        self.enemies.retain_mut(
-            |enemy| 
-            {
-                if !enemy.despawn {
-                    return true;
-                }
 
-                enemy.despawn_callback(&mut self.space);
-                false
-            }
-        );
-        self.dissolved_pixels.retain_mut(
-            |pixel| 
-            {
+            prop.despawn_callback(&mut self.space);
 
-                if !pixel.despawn {
-                    return true;
-                }
-                
-                pixel.despawn_callback(&mut self.space);
-                false
+            false
+        });
+        self.enemies.retain_mut(|enemy| {
+            if !enemy.despawn {
+                return true;
             }
-        );
-        self.decorations.retain_mut(
-            |decoration| 
-            {
-                if !decoration.despawn {
-                    return true;
-                }
-                
-                decoration.despawn_callback();
-                false
-            }
-        );
-        self.clips.retain_mut(
-            |clip| 
-            {
 
-                if !clip.despawn {
-                    return true;
-                }
-
-                clip.despawn_callback(&mut self.space);
-                false
+            enemy.despawn_callback(&mut self.space);
+            false
+        });
+        self.dissolved_pixels.retain_mut(|pixel| {
+            if !pixel.despawn {
+                return true;
             }
-        );
+
+            pixel.despawn_callback(&mut self.space);
+            false
+        });
+        self.decorations.retain_mut(|decoration| {
+            if !decoration.despawn {
+                return true;
+            }
+
+            decoration.despawn_callback();
+            false
+        });
+        self.clips.retain_mut(|clip| {
+            if !clip.despawn {
+                return true;
+            }
+
+            clip.despawn_callback(&mut self.space);
+            false
+        });
 
         let mut players_iter = SwapIter::new(&mut self.players);
 
@@ -963,43 +870,34 @@ impl Area {
             };
 
             player.despawn_callback(ctx, &mut area_context);
-            
         }
-        
     }
 
-    pub fn handle_bullet_impacts(
-        &mut self,
-        ctx: &mut TickContext
-    ) {
-
+    pub fn handle_bullet_impacts(&mut self, ctx: &mut TickContext) {
         // i'm doing this because i'm lazy but it shouldnt have any effects
         // basically i can't borrow bullet impact queue for the context while iterating over it
         // could use a swapiter but i dont feel like it
-        // this gets the job done and callbacks can still add bullet impacts 
+        // this gets the job done and callbacks can still add bullet impacts
         // i like writing comments because rust analyzer cant yell at me here
         let bullet_impact_queue = self.bullet_impact_queue.clone();
         self.bullet_impact_queue.clear();
 
         // PLAYERS
         for player in &mut self.players {
-
             let body_collider = player.body.collider_handle;
             let head_collider = player.head.collider_handle;
 
-            for impact in self.bullet_impact_queue.iter().filter(|intersection| {intersection.impacted_collider == body_collider || intersection.impacted_collider == head_collider}) {
+            for impact in self.bullet_impact_queue.iter().filter(|intersection| {
+                intersection.impacted_collider == body_collider
+                    || intersection.impacted_collider == head_collider
+            }) {
                 player.handle_bullet_impact(&self.space, impact.clone());
-            };
-            
-            
+            }
         }
 
-        let mut enemy_iter = SwapIter::new(
-            &mut self.enemies
-        );
+        let mut enemy_iter = SwapIter::new(&mut self.enemies);
 
         while enemy_iter.not_done() {
-
             let (enemies, mut enemy) = enemy_iter.next();
 
             let mut area_context = AreaContext {
@@ -1032,25 +930,17 @@ impl Area {
             let body_collider = enemy.body.collider_handle;
             let head_collider = enemy.head.collider_handle;
 
-            for impact in bullet_impact_queue.clone()
-                .iter()
-                .filter(
-                    |intersection| 
-                    {intersection.impacted_collider == body_collider || intersection.impacted_collider == head_collider}
-                ) {
-                enemy.handle_bullet_impact(
-                    ctx,
-                    &mut area_context,
-                    impact.clone()
-                );
+            for impact in bullet_impact_queue.clone().iter().filter(|intersection| {
+                intersection.impacted_collider == body_collider
+                    || intersection.impacted_collider == head_collider
+            }) {
+                enemy.handle_bullet_impact(ctx, &mut area_context, impact.clone());
 
                 break;
-            };
+            }
         }
 
-        let mut prop_iter = SwapIter::new(
-            &mut self.props
-        );
+        let mut prop_iter = SwapIter::new(&mut self.props);
 
         while prop_iter.not_done() {
             let (props, mut prop) = prop_iter.next();
@@ -1083,38 +973,33 @@ impl Area {
                 impact_points: &mut self.impact_points,
                 bullet_impact_queue: &mut self.bullet_impact_queue,
             };
-            for impact in bullet_impact_queue.iter().filter(|impact| {impact.impacted_collider == collider}) {
-                prop.handle_bullet_impact(
-                    ctx, 
-                    &mut area_context,
-                    impact
-                );
-            };
+            for impact in bullet_impact_queue
+                .iter()
+                .filter(|impact| impact.impacted_collider == collider)
+            {
+                prop.handle_bullet_impact(ctx, &mut area_context, impact);
+            }
 
             prop_iter.restore(prop);
-
         }
-     
-
     }
 
     pub fn find_prop_mut(&mut self, id: PropId) -> Option<&mut Box<dyn Prop>> {
         if let Some(p) = self.props.iter_mut().find(|p| p.id() == id) {
             return Some(p);
         }
-        
+
         // need to find the computer prop too
 
         None
     }
 
     pub fn from_save(
-        save: AreaSave, 
-        id: Option<AreaId>, 
+        save: AreaSave,
+        id: Option<AreaId>,
         prefabs: &Prefabs,
-        textures: TextureLoader
+        textures: TextureLoader,
     ) -> Self {
-
         let mut space = Space::new();
 
         let mut decorations: Vec<Decoration> = Vec::new();
@@ -1124,56 +1009,44 @@ impl Area {
         let mut generic_physics_props: Vec<Box<dyn Prop>> = Vec::new();
         let mut enemies: Vec<Enemy> = Vec::new();
         let mut dropped_items: Vec<DroppedItem> = Vec::new();
-        let mut ambiance: Vec<Ambiance> = Vec::new();  
+        let mut ambiance: Vec<Ambiance> = Vec::new();
         let mut tiles: Vec<Vec<Option<Tile>>> = vec![vec![None; 100]; 10_000];
-        
+
         for decoration_save in save.decorations {
-            decorations.push(
-                Decoration::from_save(decoration_save)
-            );
+            decorations.push(Decoration::from_save(decoration_save));
         }
 
         for clip_save in save.clips {
-            clips.push(
-                Clip::from_save(clip_save, &mut space)
-            );
+            clips.push(Clip::from_save(clip_save, &mut space));
         }
 
         for player_save in save.players {
-            players.push(
-                Player::from_save(player_save, &mut space, textures.clone())
-            );
+            players.push(Player::from_save(player_save, &mut space, textures.clone()));
         }
 
         for background_save in save.backgrounds {
-            backgrounds.push(
-                Background::from_save(background_save)
-            );
+            backgrounds.push(Background::from_save(background_save));
         }
-        
-        for generic_physics_prop in save.generic_physics_props {
-            generic_physics_props.push(
 
-                generic_physics_prop.load(&mut space, textures.clone())
-            );
+        for generic_physics_prop in save.generic_physics_props {
+            generic_physics_props.push(generic_physics_prop.load(&mut space, textures.clone()));
         }
 
         for enemy_save in save.enemies {
-            enemies.push(
-                Enemy::from_save(enemy_save, &mut space, textures.clone())
-            );
+            enemies.push(Enemy::from_save(enemy_save, &mut space, textures.clone()));
         }
 
         for dropped_item_save in save.dropped_items {
-            dropped_items.push(
-                DroppedItem::from_save(dropped_item_save, &mut space, prefabs, textures.clone())
-            );
+            dropped_items.push(DroppedItem::from_save(
+                dropped_item_save,
+                &mut space,
+                prefabs,
+                textures.clone(),
+            ));
         }
 
         for ambiance_save in save.ambiance {
-            ambiance.push(
-                Ambiance::from_save(ambiance_save)
-            );
+            ambiance.push(Ambiance::from_save(ambiance_save));
         }
 
         for tile_save in save.tiles {
@@ -1182,7 +1055,6 @@ impl Area {
             tiles[tile_save.position.0][tile_save.position.1] = Some(tile);
         }
 
-
         // if we are loading the id from the server we need to use the provided id
         let id = match id {
             Some(id) => id,
@@ -1190,9 +1062,12 @@ impl Area {
         };
 
         let computer = match save.computer_pos {
-            Some(computer_pos) => {
-                Some(Computer::new(prefabs, &mut space, computer_pos, textures.clone()))
-            },
+            Some(computer_pos) => Some(Computer::new(
+                prefabs,
+                &mut space,
+                computer_pos,
+                textures.clone(),
+            )),
             None => None,
         };
 
@@ -1221,14 +1096,11 @@ impl Area {
             tiles,
             impact_points: Vec::new(),
             bullet_impact_queue: vec![],
-            lights: save.lights
-
+            lights: save.lights,
         }
     }
 
     pub fn save(&self) -> AreaSave {
-
-       
         let mut decorations: Vec<DecorationSave> = Vec::new();
         let mut clips: Vec<ClipSave> = Vec::new();
         let mut players: Vec<PlayerSave> = Vec::new();
@@ -1238,55 +1110,44 @@ impl Area {
         let mut dropped_items: Vec<DroppedItemSave> = Vec::new();
         let mut ambiances: Vec<AmbianceSave> = Vec::new();
         let tiles: Vec<TileSave> = vec![];
-    
+
         for decoration in &self.decorations {
-            decorations.push(
-                decoration.save()
-            );
+            decorations.push(decoration.save());
         }
 
         for clip in &self.clips {
-            clips.push(
-                clip.save(&self.space)
-            );
+            clips.push(clip.save(&self.space));
         }
 
         for player in &self.players {
-            players.push(
-                player.save(&self.space)
-            );
+            players.push(player.save(&self.space));
         }
 
         for background in &self.backgrounds {
-            backgrounds.push(
-                background.save()
-            );
+            backgrounds.push(background.save());
         }
 
         for generic_physics_prop in &self.props {
-            generic_physics_props.push(
-                generic_physics_prop.save(&self.space)
-            );
+            generic_physics_props.push(generic_physics_prop.save(&self.space));
         }
 
         for enemy in &self.enemies {
-            enemies.push(
-                enemy.save(&self.space)
-            );
+            enemies.push(enemy.save(&self.space));
         }
 
         for ambiance in &self.ambiance {
-            ambiances.push (
-                ambiance.save()
-            )
+            ambiances.push(ambiance.save())
         }
 
-        
-
         let computer_pos = match &self.computer {
-            Some(computer) => {
-                Some(self.space.rigid_body_set.get(computer.prop.rigid_body_handle).unwrap().position().clone())
-            },
+            Some(computer) => Some(
+                self.space
+                    .rigid_body_set
+                    .get(computer.prop.rigid_body_handle)
+                    .unwrap()
+                    .position()
+                    .clone(),
+            ),
             None => None,
         };
 
@@ -1312,13 +1173,9 @@ impl Area {
             ambiance: ambiances,
             tiles,
             lights: self.lights.clone(),
-            
-
         }
     }
-
 }
-
 
 pub struct AreaContext<'a> {
     pub backgrounds: &'a mut Vec<Background>,
@@ -1347,7 +1204,6 @@ pub struct AreaContext<'a> {
     pub bullet_impact_queue: &'a mut Vec<BulletImpactData>,
 }
 
-
 #[derive(Serialize, Deserialize, Clone)]
 pub struct AreaSave {
     spawn_point: Vec2,
@@ -1375,5 +1231,5 @@ pub struct AreaSave {
     #[serde[default]]
     pub tiles: Vec<TileSave>,
     #[serde[default]]
-    pub lights: HashMap<usize, Light>
+    pub lights: HashMap<usize, Light>,
 }

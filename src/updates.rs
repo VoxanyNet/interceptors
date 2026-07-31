@@ -1,4 +1,23 @@
-use crate::{ClientId, area::{AreaId, AreaSave}, bullet_trail::SpawnBulletTrail, dropped_item::{DroppedItemVelocityUpdate, NewDroppedItemUpdate, RemoveDroppedItemUpdate}, enemy::{EnemyDespawnUpdate, EnemyHealthUpdate, EnemyPositionUpdate, EnemyVelocityUpdate, EnemyItemUpdate, NewEnemyUpdate}, player::{ActiveItemSlotUpdate, ItemSlotQuantityUpdate, ItemSlotUpdate, NewPlayer, PlayerCursorUpdate, PlayerFacingUpdate, PlayerHealthUpdate, PlayerId, PlayerPositionUpdate, PlayerVelocityUpdate}, base_prop::{DissolveProp, NewProp, PropPositionUpdate, PropUpdateOwner, PropVelocityUpdate, RemovePropUpdate, SetPropVoxel, StupidDissolvedPixelVelocityUpdate, UpdatePropVoxels}, uuid_u64};
+use crate::{
+    ClientId,
+    area::{AreaId, AreaSave},
+    base_prop::{
+        DissolveProp, NewProp, PropPositionUpdate, PropUpdateOwner, PropVelocityUpdate,
+        RemovePropUpdate, SetPropVoxel, StupidDissolvedPixelVelocityUpdate, UpdatePropVoxels,
+    },
+    bullet_trail::SpawnBulletTrail,
+    dropped_item::{DroppedItemVelocityUpdate, NewDroppedItemUpdate, RemoveDroppedItemUpdate},
+    enemy::{
+        EnemyDespawnUpdate, EnemyHealthUpdate, EnemyItemUpdate, EnemyPositionUpdate,
+        EnemyVelocityUpdate, NewEnemyUpdate,
+    },
+    player::{
+        ActiveItemSlotUpdate, ItemSlotQuantityUpdate, ItemSlotUpdate, NewPlayer,
+        PlayerCursorUpdate, PlayerFacingUpdate, PlayerHealthUpdate, PlayerId, PlayerPositionUpdate,
+        PlayerVelocityUpdate,
+    },
+    uuid_u64,
+};
 use derive_more::From;
 use serde::{Deserialize, Serialize};
 
@@ -35,47 +54,40 @@ pub enum NetworkPacket {
     PlayerDespawnUpdate(PlayerDespawnUpdate),
     StupidDissolvedPixelVelocityUpdate(StupidDissolvedPixelVelocityUpdate),
     UpdatePropVoxels(UpdatePropVoxels),
-    SetPropVoxel(SetPropVoxel)
+    SetPropVoxel(SetPropVoxel),
 }
-
-
 
 #[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct PlayerDespawnUpdate {
     pub area_id: AreaId,
-    pub player_id: PlayerId
+    pub player_id: PlayerId,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct MasterUpdate {
     pub area_id: AreaId,
-    pub master: ClientId
+    pub master: ClientId,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct Ping {
-    pub id: u64
+    pub id: u64,
 }
 
 impl Ping {
     pub fn new() -> Self {
-        Self {
-            id: uuid_u64()
-        }
+        Self { id: uuid_u64() }
     }
 
     pub fn new_with_id(id: u64) -> Self {
-        Self {
-            id,
-        }
+        Self { id }
     }
 }
 
-#[derive(Serialize, Deserialize,  Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct LoadArea {
     pub area: AreaSave,
-    pub id: AreaId
+    pub id: AreaId,
 }
-
 
 // Option for prop id in save only, must be actual id when loaded into game, None when needs to be set yourself

@@ -1,22 +1,44 @@
 use std::{f32::consts::PI, path::PathBuf};
 
 use glamx::{Pose2, vec2};
-use macroquad::{color::{BLACK, GREEN}, shapes::{draw_rectangle, draw_rectangle_lines}};
-use rapier2d::{parry::query::Ray, prelude::{ColliderHandle, Group, ImpulseJointHandle, InteractionGroups, QueryFilter, RevoluteJointBuilder, RigidBodyVelocity}};
+use macroquad::{
+    color::{BLACK, GREEN},
+    shapes::{draw_rectangle, draw_rectangle_lines},
+};
+use rapier2d::{
+    parry::query::Ray,
+    prelude::{
+        ColliderHandle, Group, ImpulseJointHandle, InteractionGroups, QueryFilter,
+        RevoluteJointBuilder, RigidBodyVelocity,
+    },
+};
 use serde::{Deserialize, Serialize};
 
-use crate::{ClientTickContext, Owner, TextureLoader, TickContext, angle_weapon_to_mouse, area::{AreaContext, AreaId}, body_part::BodyPart, collider_groups::{BODY_PART_GROUP, DETACHED_BODY_PART_GROUP}, drawable::Drawable, get_angle_between_rapier_points, items::{Item, item_save::ItemSave}, player::{Facing, Player, PlayerId}, prop::Prop, rapier_to_macroquad, space::Space, updates::NetworkPacket, uuid_u64, weapons::{bullet_impact_data::BulletImpactData, weapon::weapon::WeaponOwner}};
+use crate::{
+    ClientTickContext, Owner, TextureLoader, TickContext, angle_weapon_to_mouse,
+    area::{AreaContext, AreaId},
+    body_part::BodyPart,
+    collider_groups::{BODY_PART_GROUP, DETACHED_BODY_PART_GROUP},
+    drawable::Drawable,
+    get_angle_between_rapier_points,
+    items::{Item, item_save::ItemSave},
+    player::{Facing, Player, PlayerId},
+    prop::Prop,
+    rapier_to_macroquad,
+    space::Space,
+    updates::NetworkPacket,
+    uuid_u64,
+    weapons::{bullet_impact_data::BulletImpactData, weapon::weapon::WeaponOwner},
+};
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
 pub struct EnemyId {
-    id: u64
+    id: u64,
 }
 
 impl EnemyId {
     pub fn new() -> Self {
-        Self {
-            id: uuid_u64(),
-        }
+        Self { id: uuid_u64() }
     }
 }
 
@@ -24,7 +46,7 @@ impl EnemyId {
 pub enum Task {
     BreakingProps,
     AttackPlayer,
-    ChasePlayer
+    ChasePlayer,
 }
 
 pub struct Enemy {
@@ -48,22 +70,24 @@ pub struct Enemy {
     pub last_velocity_update: web_time::Instant,
     pub last_health_update: web_time::Instant,
     pub death_time: Option<web_time::Instant>,
-
 }
 
 impl Enemy {
-
-    
-
     pub fn angle_head_to_target(&mut self, space: &mut Space, players: &Vec<Player>) {
-
         let target_player = match self.player_target {
-            Some(target_player_id) => players.iter().find(|player|{player.id == target_player_id}).unwrap(),
+            Some(target_player_id) => players
+                .iter()
+                .find(|player| player.id == target_player_id)
+                .unwrap(),
             None => return,
         };
 
-        let target_player_pos = space.rigid_body_set.get(target_player.body.body_handle).unwrap().position().translation;
-
+        let target_player_pos = space
+            .rigid_body_set
+            .get(target_player.body.body_handle)
+            .unwrap()
+            .position()
+            .translation;
 
         let head_joint_handle = match self.head_body_joint {
             Some(head_joint_handle) => head_joint_handle,
@@ -74,17 +98,17 @@ impl Enemy {
 
         head_body.wake_up(true);
 
-        let angle_to_mouse = get_angle_between_rapier_points(head_body.position().translation, target_player_pos);
+        let angle_to_mouse =
+            get_angle_between_rapier_points(head_body.position().translation, target_player_pos);
 
-        let head_joint = space.impulse_joint_set.get_mut(head_joint_handle, true).unwrap();
+        let head_joint = space
+            .impulse_joint_set
+            .get_mut(head_joint_handle, true)
+            .unwrap();
 
         let target_angle = match self.facing {
-            Facing::Right => {
-                -angle_to_mouse + (PI / 2.)
-            },
-            Facing::Left => {
-                (angle_to_mouse + (PI / 2.)) * -1.
-            },
+            Facing::Right => -angle_to_mouse + (PI / 2.),
+            Facing::Left => (angle_to_mouse + (PI / 2.)) * -1.,
         };
 
         if target_angle.abs() > 0.399 {
@@ -92,17 +116,23 @@ impl Enemy {
             return;
         }
 
-        head_joint.data.as_revolute_mut().unwrap().set_motor_position(target_angle, 300., 0.);
-
+        head_joint
+            .data
+            .as_revolute_mut()
+            .unwrap()
+            .set_motor_position(target_angle, 300., 0.);
     }
 
-    pub fn get_colliders_between_enemy_and_target(&mut self, space: &Space, players: &Vec<Player>) -> Vec<ColliderHandle> {
-
+    pub fn get_colliders_between_enemy_and_target(
+        &mut self,
+        space: &Space,
+        players: &Vec<Player>,
+    ) -> Vec<ColliderHandle> {
         let query_pipeline = space.broad_phase.as_query_pipeline(
             space.narrow_phase.query_dispatcher(),
             &space.rigid_body_set,
             &space.collider_set,
-            QueryFilter::default()
+            QueryFilter::default(),
         );
 
         let player_target = match self.player_target {
@@ -112,36 +142,39 @@ impl Enemy {
 
         let enemy_body = space.rigid_body_set.get(self.body.body_handle).unwrap();
 
-        let player = players.iter().find(|player|{player.id == player_target}).unwrap();
-        let player_body = space.rigid_body_set.get(
-            player.body.body_handle
-        ).unwrap();
+        let player = players
+            .iter()
+            .find(|player| player.id == player_target)
+            .unwrap();
+        let player_body = space.rigid_body_set.get(player.body.body_handle).unwrap();
 
         let line = player_body.position().translation - enemy_body.position().translation;
-        
+
         let mut collisions = Vec::new();
 
         for (collider_handle, _, _) in query_pipeline.intersect_ray(
-            Ray::new(enemy_body.position().translation, line), 
-            line.length(), 
-            true
+            Ray::new(enemy_body.position().translation, line),
+            line.length(),
+            true,
         ) {
-            if collider_handle == self.body.collider_handle || collider_handle == self.head.collider_handle {
-                continue
+            if collider_handle == self.body.collider_handle
+                || collider_handle == self.head.collider_handle
+            {
+                continue;
             }
 
-            if collider_handle == player.body.collider_handle || collider_handle == player.head.collider_handle {
-                continue
+            if collider_handle == player.body.collider_handle
+                || collider_handle == player.head.collider_handle
+            {
+                continue;
             }
 
             if let Some(item) = &self.item {
-
                 if let Some(weapon) = item.as_weapon() {
                     if weapon.collider_handle() == Some(collider_handle) {
                         continue;
                     }
                 }
-                
             }
 
             // if let Some(weapon) = &player.weapon {
@@ -153,23 +186,37 @@ impl Enemy {
             let _collider_pos = space.collider_set.get(collider_handle).unwrap().position();
 
             collisions.push(collider_handle);
-
         }
-
 
         collisions
     }
 
     pub fn face_target(&mut self, space: &Space, players: &Vec<Player>) {
-
         let player_target = match self.player_target {
             Some(player_target) => player_target,
             None => return,
         };
 
-        let target_pos = space.rigid_body_set.get(players.iter().find(|player|{player.id == player_target}).unwrap().body.body_handle).unwrap().position().translation;
+        let target_pos = space
+            .rigid_body_set
+            .get(
+                players
+                    .iter()
+                    .find(|player| player.id == player_target)
+                    .unwrap()
+                    .body
+                    .body_handle,
+            )
+            .unwrap()
+            .position()
+            .translation;
 
-        let our_pos = space.rigid_body_set.get(self.body.body_handle).unwrap().position().translation;
+        let our_pos = space
+            .rigid_body_set
+            .get(self.body.body_handle)
+            .unwrap()
+            .position()
+            .translation;
 
         if target_pos.x < our_pos.x {
             self.facing = Facing::Left
@@ -177,18 +224,9 @@ impl Enemy {
             self.facing = Facing::Right
         }
     }
-    pub fn break_obstacles(
-        &mut self, 
-        ctx: &mut TickContext,
-        area_context: &mut AreaContext 
-    ) {
-
-    
-        let blocking_colliders = self.get_colliders_between_enemy_and_target(
-            area_context.space, 
-            area_context.players
-        );
-        
+    pub fn break_obstacles(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext) {
+        let blocking_colliders =
+            self.get_colliders_between_enemy_and_target(area_context.space, area_context.players);
 
         let _weapon = if let Some(weapon) = &mut self.item {
             weapon
@@ -205,43 +243,43 @@ impl Enemy {
 
                 break;
             }
-        };
-        
+        }
+
         if blocking_prop_collider.is_none() {
             return;
         }
 
         // we could maybe make it so that the enemy explicity points at the prop it wants to destroy but for now we just blindly fire the weapon if we know a prop is in the way
 
-        self.fire_weapon(ctx, area_context);    
-
-
-
-
-       
+        self.fire_weapon(ctx, area_context);
     }
 
     pub fn distance_to_target(&self, space: &Space, players: &Vec<Player>) -> Option<glamx::Vec2> {
         let target = match self.player_target {
-            Some(player_id) => players.iter().find(|player|{player.id == player_id}).unwrap(),
+            Some(player_id) => players
+                .iter()
+                .find(|player| player.id == player_id)
+                .unwrap(),
             None => return None,
         };
 
         Some(
-            space.rigid_body_set.get(target.body.body_handle)
-            .unwrap()
-            .position()
-            .translation 
-            - space.rigid_body_set.get(self.body.body_handle)
-            .unwrap()
-            .position()
-            .translation
+            space
+                .rigid_body_set
+                .get(target.body.body_handle)
+                .unwrap()
+                .position()
+                .translation
+                - space
+                    .rigid_body_set
+                    .get(self.body.body_handle)
+                    .unwrap()
+                    .position()
+                    .translation,
         )
     }
 
-
     pub fn set_task(&mut self, space: &Space, players: &Vec<Player>, props: &Vec<Box<dyn Prop>>) {
-        
         if self.last_task_change.elapsed().as_secs_f32() < 0.5 {
             return;
         }
@@ -256,10 +294,9 @@ impl Enemy {
 
                 return;
             }
-        }   
+        }
 
         if let Some(distance) = self.distance_to_target(space, players) {
-
             //dbg!(distance.magnitude());
             if distance.length() < 1000. {
                 self.task = Task::AttackPlayer;
@@ -268,56 +305,51 @@ impl Enemy {
             }
         }
 
-        
-
         // default task is to chase player
         self.task = Task::ChasePlayer;
     }
 
-
     pub fn new(
-        position: glamx::Pose2, 
-        owner: Owner, 
-        space: &mut Space, 
+        position: glamx::Pose2,
+        owner: Owner,
+        space: &mut Space,
         weapon: Option<Box<dyn Item>>,
         textures: TextureLoader,
     ) -> Self {
-
         let head = BodyPart::new(
-            PathBuf::from("assets/cat/head.png"), 
-            2, 
+            PathBuf::from("assets/cat/head.png"),
+            2,
             100.,
-            position, 
-            space, 
+            position,
+            space,
             owner.clone(),
             textures.clone(),
             2,
-            30.
+            30.,
         );
 
         let body = BodyPart::new(
-            PathBuf::from("assets/cat/body.png"), 
-            2, 
+            PathBuf::from("assets/cat/body.png"),
+            2,
             1000.,
-            position, 
-            space, 
+            position,
+            space,
             owner.clone(),
             textures.clone(),
             2,
-            22.
+            22.,
         );
 
-
         let head_body_joint = space.impulse_joint_set.insert(
-            body.body_handle, 
-            head.body_handle, 
+            body.body_handle,
+            head.body_handle,
             RevoluteJointBuilder::new()
                 .local_anchor1(vec2(0., 0.))
                 .local_anchor2(vec2(0., -30.))
                 .limits([-0.4, 0.4])
                 .contacts_enabled(false)
-            .build(), 
-            true
+                .build(),
+            true,
         );
 
         let enemy = Self {
@@ -340,24 +372,19 @@ impl Enemy {
             last_position_update: web_time::Instant::now(),
             last_velocity_update: web_time::Instant::now(),
             last_health_update: web_time::Instant::now(),
-            death_time: None
-            
+            death_time: None,
         };
 
         enemy
     }
 
     pub fn from_save(save: EnemySave, space: &mut Space, textures: TextureLoader<'_>) -> Self {
-
         let mut enemy = Self::new(save.pos, save.owner, space, None, textures);
-        
+
         enemy.id = save.id;
 
-
         if let Some(weapon_save) = save.weapon {
-
             enemy.item = Some(weapon_save.load());
-
         }
 
         enemy
@@ -365,123 +392,117 @@ impl Enemy {
 
     pub fn save(&self, space: &Space) -> EnemySave {
         EnemySave {
-            pos: *space.rigid_body_set.get(self.body.body_handle).unwrap().position(),
+            pos: *space
+                .rigid_body_set
+                .get(self.body.body_handle)
+                .unwrap()
+                .position(),
             owner: self.owner,
             id: self.id,
             weapon: match &self.item {
                 Some(weapon) => Some(weapon.save(space)),
                 None => None,
-            }
+            },
         }
-    } 
+    }
 
     #[inline]
     pub fn handle_bullet_impact(
-        &mut self, 
+        &mut self,
         ctx: &mut TickContext,
-        area_context: &mut AreaContext, 
-        bullet_impact: BulletImpactData, 
+        area_context: &mut AreaContext,
+        bullet_impact: BulletImpactData,
     ) {
-
         match bullet_impact.weapon_owner {
             WeaponOwner::Enemy(_enemy_id) => return,
-            WeaponOwner::Player(_player_id) => {},
+            WeaponOwner::Player(_player_id) => {}
         }
 
         // body shot
         if bullet_impact.impacted_collider == self.body.collider_handle {
-
             self.health -= (bullet_impact.damage * 0.5) as i32;
 
-            area_context.space.rigid_body_set.get_mut(self.body.body_handle).unwrap().apply_impulse(bullet_impact.bullet_vector.normalize() * 100000., true);
-
+            area_context
+                .space
+                .rigid_body_set
+                .get_mut(self.body.body_handle)
+                .unwrap()
+                .apply_impulse(bullet_impact.bullet_vector.normalize() * 100000., true);
         }
         // head shot
         else if bullet_impact.impacted_collider == self.head.collider_handle {
-
             let damage = bullet_impact.damage as i32;
 
             self.health -= damage;
 
-            area_context.space.rigid_body_set.get_mut(self.head.body_handle).unwrap().apply_impulse(bullet_impact.bullet_vector.normalize() * 100000., true);
-
+            area_context
+                .space
+                .rigid_body_set
+                .get_mut(self.head.body_handle)
+                .unwrap()
+                .apply_impulse(bullet_impact.bullet_vector.normalize() * 100000., true);
         }
 
-        ctx.send_network_packet(
-            NetworkPacket::EnemyHealthUpdate(
-                EnemyHealthUpdate {
-                    area_id: *area_context.id,
-                    enemy_id: self.id,
-                    health: self.health,
-                }
-            )
-        );
+        ctx.send_network_packet(NetworkPacket::EnemyHealthUpdate(EnemyHealthUpdate {
+            area_id: *area_context.id,
+            enemy_id: self.id,
+            health: self.health,
+        }));
 
-        ctx.send_network_packet(
-            NetworkPacket::EnemyVelocityUpdate(
-                EnemyVelocityUpdate {
-                    area_id: *area_context.id,
-                    enemy_id: self.id,
-                    velocity: *area_context.space.rigid_body_set.get(self.body.body_handle).unwrap().vels(),
-                }
-            )
-        );
-
-        
-
+        ctx.send_network_packet(NetworkPacket::EnemyVelocityUpdate(EnemyVelocityUpdate {
+            area_id: *area_context.id,
+            enemy_id: self.id,
+            velocity: *area_context
+                .space
+                .rigid_body_set
+                .get(self.body.body_handle)
+                .unwrap()
+                .vels(),
+        }));
     }
 
     pub fn despawn_if_dead(&mut self, ctx: &mut TickContext, _space: &mut Space, area_id: AreaId) {
-        
         if let Some(death_time) = self.death_time {
             if death_time.elapsed().as_secs_f32() > 3. {
                 self.mark_despawn();
 
-                let packet = NetworkPacket::EnemyDespawnUpdate(
-                    EnemyDespawnUpdate {
-                        area_id,
-                        enemy_id: self.id,
-                    }
-                );
+                let packet = NetworkPacket::EnemyDespawnUpdate(EnemyDespawnUpdate {
+                    area_id,
+                    enemy_id: self.id,
+                });
 
                 ctx.send_network_packet(packet);
-               
             }
         }
     }
     pub fn despawn_if_below_level(
-        &mut self, 
-        area_id: AreaId, 
-        ctx: &mut TickContext, 
-        space: &mut Space, 
-        despawn_y: f32
+        &mut self,
+        area_id: AreaId,
+        ctx: &mut TickContext,
+        space: &mut Space,
+        despawn_y: f32,
     ) {
-        let pos = space.rigid_body_set.get(self.body.body_handle).unwrap().position().translation;
+        let pos = space
+            .rigid_body_set
+            .get(self.body.body_handle)
+            .unwrap()
+            .position()
+            .translation;
 
         if pos.y < despawn_y {
             self.mark_despawn();
 
-            let packet = NetworkPacket::EnemyDespawnUpdate(
-                EnemyDespawnUpdate {
-                    area_id,
-                    enemy_id: self.id,
-                }
-            );
-            
-            ctx.send_network_packet(packet);
-            
-        }
+            let packet = NetworkPacket::EnemyDespawnUpdate(EnemyDespawnUpdate {
+                area_id,
+                enemy_id: self.id,
+            });
 
+            ctx.send_network_packet(packet);
+        }
     }
 
-    pub fn fire_weapon(
-        &mut self,
-        ctx: &mut TickContext,
-        area_context: &mut AreaContext 
-    ) {
-
+    pub fn fire_weapon(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext) {
         if let Some(item) = &mut self.item {
-
             if let Some(weapon) = item.as_weapon_mut() {
                 let enemy_context = EnemyContext {
                     head: &mut self.head,
@@ -508,21 +529,12 @@ impl Enemy {
 
                 weapon.fire(ctx, area_context, &mut enemy_context.into());
             }
-            
 
             self.last_fired_weapon = web_time::Instant::now();
         }
-
-
     }
 
-    pub fn owner_tick(
-        &mut self, 
-        ctx: &mut TickContext,
-        area_context: &mut AreaContext 
-    ) {
-        
-
+    pub fn owner_tick(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext) {
         self.set_task(area_context.space, area_context.players, area_context.props);
 
         if self.health <= 0 {
@@ -531,114 +543,100 @@ impl Enemy {
             }
         }
 
-
-        let body = area_context.space.rigid_body_set.get(self.body.body_handle).unwrap();
+        let body = area_context
+            .space
+            .rigid_body_set
+            .get(self.body.body_handle)
+            .unwrap();
         let velocity = body.vels();
         let pos = body.position();
 
         if *velocity != self.previous_velocity {
-
-            let packet = NetworkPacket::EnemyVelocityUpdate(
-                EnemyVelocityUpdate {
-                    area_id: *area_context.id,
-                    enemy_id: self.id,
-                    velocity: *velocity,
-                }
-            );
+            let packet = NetworkPacket::EnemyVelocityUpdate(EnemyVelocityUpdate {
+                area_id: *area_context.id,
+                enemy_id: self.id,
+                velocity: *velocity,
+            });
 
             ctx.send_network_packet(packet);
-            
         }
 
-        if *pos != self.previous_position && self.last_position_update.elapsed().as_secs_f32() > 3. {
-
-            let packet = NetworkPacket::EnemyPositionUpdate(
-                EnemyPositionUpdate {
-                    area_id: *area_context.id,
-                    enemy_id: self.id,
-                    position: *pos,
-                }
-            );
+        if *pos != self.previous_position && self.last_position_update.elapsed().as_secs_f32() > 3.
+        {
+            let packet = NetworkPacket::EnemyPositionUpdate(EnemyPositionUpdate {
+                area_id: *area_context.id,
+                enemy_id: self.id,
+                position: *pos,
+            });
 
             ctx.send_network_packet(packet);
-            
 
             self.last_position_update = web_time::Instant::now();
         }
-       
 
         if self.health > 0 {
             match self.task {
-            Task::BreakingProps => {
-                self.break_obstacles(ctx, area_context);
-            },
-            Task::ChasePlayer => {
-                self.follow_target(area_context.space, area_context.players);
-            },
-            Task::AttackPlayer => {
+                Task::BreakingProps => {
+                    self.break_obstacles(ctx, area_context);
+                }
+                Task::ChasePlayer => {
+                    self.follow_target(area_context.space, area_context.players);
+                }
+                Task::AttackPlayer => {
+                    self.fire_weapon(ctx, area_context);
 
-                self.fire_weapon(ctx, area_context);
-
-                self.follow_target(area_context.space, area_context.players);
-
-            
+                    self.follow_target(area_context.space, area_context.players);
+                }
             }
-        }
         }
 
         self.despawn_if_dead(ctx, area_context.space, *area_context.id);
-        
 
         if self.despawn {
             return;
-        }  
+        }
 
-
-
-        self.despawn_if_below_level(*area_context.id, ctx, area_context.space, *area_context.despawn_y);
-
+        self.despawn_if_below_level(
+            *area_context.id,
+            ctx,
+            area_context.space,
+            *area_context.despawn_y,
+        );
     }
 
     // pub fn send_velocity_update(&mut self) {
     //     if self.last_velocity_update.elapsed().as_secs_f32()
     // }
 
-
-    pub fn set_weapon(&mut self, area_id: AreaId, ctx: &mut ClientTickContext, space: &mut Space, weapon: Box<dyn Item>) {
+    pub fn set_weapon(
+        &mut self,
+        area_id: AreaId,
+        ctx: &mut ClientTickContext,
+        space: &mut Space,
+        weapon: Box<dyn Item>,
+    ) {
         self.item = Some(weapon);
 
-        ctx.network_io.send_network_packet(
-            NetworkPacket::EnemyWeaponUpdate(
-                EnemyItemUpdate {
-                    area_id,
-                    enemy_id: self.id,
-                    item: self.item.as_ref().unwrap().save(space),
-                }
-            )
-        );
+        ctx.network_io
+            .send_network_packet(NetworkPacket::EnemyWeaponUpdate(EnemyItemUpdate {
+                area_id,
+                enemy_id: self.id,
+                item: self.item.as_ref().unwrap().save(space),
+            }));
     }
 
-    pub fn mark_despawn(&mut self) { 
+    pub fn mark_despawn(&mut self) {
         self.despawn = true;
     }
 
-
-    pub fn tick(
-        &mut self, 
-        ctx: &mut TickContext,
-        area_context: &mut AreaContext 
-    ) {
-
+    pub fn tick(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext) {
         let _then = web_time::Instant::now();
-        
-        
+
         if self.despawn {
             return;
         }
 
         self.detach_head_if_dead(area_context.space);
-
-        
 
         if self.health > 0 {
             self.upright(area_context.space);
@@ -651,38 +649,37 @@ impl Enemy {
             self.angle_head_to_target(area_context.space, area_context.players);
 
             self.face_target(area_context.space, area_context.players);
-
-            
         }
-
-        
 
         if ctx.id() == self.owner {
             self.owner_tick(ctx, area_context);
         }
-
-        
-
-        
-
     }
-    
+
     pub fn despawn_callback(&mut self, space: &mut Space) {
-
-        space.rigid_body_set.remove(self.body.body_handle, &mut space.island_manager, &mut space.collider_set, &mut space.impulse_joint_set, &mut space.multibody_joint_set, true);
-        space.rigid_body_set.remove(self.head.body_handle, &mut space.island_manager, &mut space.collider_set, &mut space.impulse_joint_set, &mut space.multibody_joint_set, true);
-
-
+        space.rigid_body_set.remove(
+            self.body.body_handle,
+            &mut space.island_manager,
+            &mut space.collider_set,
+            &mut space.impulse_joint_set,
+            &mut space.multibody_joint_set,
+            true,
+        );
+        space.rigid_body_set.remove(
+            self.head.body_handle,
+            &mut space.island_manager,
+            &mut space.collider_set,
+            &mut space.impulse_joint_set,
+            &mut space.multibody_joint_set,
+            true,
+        );
     }
     pub fn detach_head_if_dead(&mut self, space: &mut Space) {
-
         let head_joint_handle = match self.head_body_joint {
-            Some(head_joint_handle) => {
-                head_joint_handle
-            },
+            Some(head_joint_handle) => head_joint_handle,
             None => {
                 return;
-            },
+            }
         };
 
         if self.health <= 0 {
@@ -695,18 +692,29 @@ impl Enemy {
                 .with_filter(
                     Group::ALL
                         .difference(DETACHED_BODY_PART_GROUP)
-                        .difference(BODY_PART_GROUP)
+                        .difference(BODY_PART_GROUP),
                 );
 
-            
-            space.collider_set.get_mut(self.head.collider_handle).unwrap().set_collision_groups(new_interaction_groups);
-            space.collider_set.get_mut(self.body.collider_handle).unwrap().set_collision_groups(new_interaction_groups);
+            space
+                .collider_set
+                .get_mut(self.head.collider_handle)
+                .unwrap()
+                .set_collision_groups(new_interaction_groups);
+            space
+                .collider_set
+                .get_mut(self.body.collider_handle)
+                .unwrap()
+                .set_collision_groups(new_interaction_groups);
         }
     }
 
     pub fn follow_target(&mut self, space: &mut Space, players: &Vec<Player>) {
-
-        let enemy_velocity = space.rigid_body_set.get(self.body.body_handle).unwrap().linvel().clone();
+        let enemy_velocity = space
+            .rigid_body_set
+            .get(self.body.body_handle)
+            .unwrap()
+            .linvel()
+            .clone();
 
         if enemy_velocity.y.abs() > 20. {
             return;
@@ -715,19 +723,25 @@ impl Enemy {
         if enemy_velocity.x.abs() > 200. {
             return;
         }
-        
+
         let target_player = match &mut self.player_target {
             Some(target_player_index) => {
-
-                let player = players.iter().find(|player| {player.id == *target_player_index}).unwrap();
+                let player = players
+                    .iter()
+                    .find(|player| player.id == *target_player_index)
+                    .unwrap();
 
                 player
-
-            },
+            }
             None => return,
         };
 
-        let target_player_body_translation = space.rigid_body_set.get(target_player.body.body_handle).unwrap().translation().clone();
+        let target_player_body_translation = space
+            .rigid_body_set
+            .get(target_player.body.body_handle)
+            .unwrap()
+            .translation()
+            .clone();
 
         let enemy_body = space.rigid_body_set.get_mut(self.body.body_handle).unwrap();
 
@@ -735,16 +749,14 @@ impl Enemy {
 
         enemy_body.set_linvel(
             vec2(
-                (enemy_body.linvel().x) + (10. * target_vector.x), 
-                enemy_body.linvel().y
-            ), 
-            true
+                (enemy_body.linvel().x) + (10. * target_vector.x),
+                enemy_body.linvel().y,
+            ),
+            true,
         );
-
     }
 
     pub fn target_player(&mut self, players: &Vec<Player>, space: &Space) {
-
         let mut lowest_distance_player: Option<PlayerId> = None;
         let mut lowest_distance: Option<f32> = None;
 
@@ -761,11 +773,9 @@ impl Enemy {
 
                     lowest_distance_player = Some(player.id);
                 }
-            }
-            else {
+            } else {
                 lowest_distance = Some(distance);
                 lowest_distance_player = Some(player.id);
-
             }
         }
 
@@ -777,35 +787,36 @@ impl Enemy {
         }
 
         self.player_target = lowest_distance_player;
-
     }
 
     pub fn angle_weapon_to_enemy(&mut self, space: &mut Space, players: &Vec<Player>) {
-
         if let Some(player_target) = self.player_target {
-            let player = players.iter().find(|player|{player.id == player_target}).unwrap();
+            let player = players
+                .iter()
+                .find(|player| player.id == player_target)
+                .unwrap();
 
-            let player_pos = space.rigid_body_set.get(player.body.body_handle).unwrap()
+            let player_pos = space
+                .rigid_body_set
+                .get(player.body.body_handle)
+                .unwrap()
                 .position()
                 .translation;
 
             if let Some(item) = &mut self.item {
                 if let Some(weapon) = item.as_weapon_mut() {
                     angle_weapon_to_mouse(
-                        space, 
+                        space,
                         weapon,
-                        self.body.body_handle, 
-                        player_pos, 
-                        self.facing
+                        self.body.body_handle,
+                        player_pos,
+                        self.facing,
                     );
                 }
-            } 
-            
+            }
         }
-        
     }
     pub fn upright(&mut self, space: &mut Space) {
-        
         let body = space.rigid_body_set.get_mut(self.body.body_handle).unwrap();
 
         // dont try to upright if we aren't knocked over
@@ -815,46 +826,64 @@ impl Enemy {
 
         // only try to jump every 3 seconds
         if self.last_jump.elapsed().as_secs_f32() > 3. {
-            
             let current_velocity = body.linvel();
 
             // dont allow if moving if falling or jumping
             if current_velocity.y.abs() > 0.5 {
-                return
+                return;
             }
-            
+
             body.set_linvel(vec2(current_velocity.x, current_velocity.y + 500.), true);
 
             self.last_jump = web_time::Instant::now();
         }
 
-        let joint = space.impulse_joint_set.get_mut(self.head_body_joint.unwrap(), true).unwrap();
-        joint.data.as_revolute_mut().unwrap().set_motor_position(0., 1000., 2.);
+        let joint = space
+            .impulse_joint_set
+            .get_mut(self.head_body_joint.unwrap(), true)
+            .unwrap();
+        joint
+            .data
+            .as_revolute_mut()
+            .unwrap()
+            .set_motor_position(0., 1000., 2.);
     }
 
     pub fn change_facing_direction(&mut self, space: &Space) {
-        let velocity = space.rigid_body_set.get(self.body.body_handle).unwrap().linvel();
-
+        let velocity = space
+            .rigid_body_set
+            .get(self.body.body_handle)
+            .unwrap()
+            .linvel();
 
         if velocity.x > 100. {
-
             self.facing = Facing::Right
         }
 
         if velocity.x < -100. {
-
             self.facing = Facing::Left
         }
     }
 
-    pub fn draw_health_bar(&self, space: &Space) { 
-        let pos = space.rigid_body_set.get(self.body.body_handle).unwrap().position().translation;
+    pub fn draw_health_bar(&self, space: &Space) {
+        let pos = space
+            .rigid_body_set
+            .get(self.body.body_handle)
+            .unwrap()
+            .position()
+            .translation;
 
         let mpos = rapier_to_macroquad(pos);
 
-        draw_rectangle_lines(mpos.x - 29., mpos.y - 64., 58., 18., 6.,BLACK);
+        draw_rectangle_lines(mpos.x - 29., mpos.y - 64., 58., 18., 6., BLACK);
 
-        draw_rectangle(mpos.x - 25., mpos.y - 60., 50. * (self.health.max(0) as f32/30.), 10., GREEN);
+        draw_rectangle(
+            mpos.x - 25.,
+            mpos.y - 60.,
+            50. * (self.health.max(0) as f32 / 30.),
+            10.,
+            GREEN,
+        );
     }
 
     pub fn draw(&mut self, ctx: &mut TickContext, space: &mut Space) {
@@ -878,8 +907,6 @@ impl Enemy {
         self.draw_health_bar(space);
     }
 }
-
-
 
 // #[async_trait::async_trait]
 // impl Drawable for Enemy {
@@ -929,7 +956,7 @@ pub struct EnemyContext<'a> {
     pub last_position_update: &'a mut web_time::Instant,
     pub last_velocity_update: &'a mut web_time::Instant,
     pub last_health_update: &'a mut web_time::Instant,
-    pub death_time: &'a mut Option<web_time::Instant>
+    pub death_time: &'a mut Option<web_time::Instant>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -937,34 +964,34 @@ pub struct EnemySave {
     pos: Pose2,
     owner: Owner,
     id: EnemyId,
-    weapon: Option<Box<dyn ItemSave>>
+    weapon: Option<Box<dyn ItemSave>>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct NewEnemyUpdate {
     pub area_id: AreaId,
-    pub enemy: EnemySave
+    pub enemy: EnemySave,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct EnemyVelocityUpdate {
     pub area_id: AreaId,
     pub enemy_id: EnemyId,
-    pub velocity: RigidBodyVelocity<f32>
+    pub velocity: RigidBodyVelocity<f32>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct EnemyPositionUpdate {
     pub area_id: AreaId,
     pub enemy_id: EnemyId,
-    pub position: Pose2
+    pub position: Pose2,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct EnemyItemUpdate {
     pub area_id: AreaId,
     pub enemy_id: EnemyId,
-    pub item: Box<dyn ItemSave>
+    pub item: Box<dyn ItemSave>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -973,12 +1000,9 @@ pub struct EnemyDespawnUpdate {
     pub enemy_id: EnemyId,
 }
 
-
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct EnemyHealthUpdate {
     pub area_id: AreaId,
     pub enemy_id: EnemyId,
-    pub health: i32
+    pub health: i32,
 }
-
-

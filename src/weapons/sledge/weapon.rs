@@ -1,42 +1,49 @@
-
 use glamx::vec2;
-use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RevoluteJointBuilder, RigidBodyBuilder, RigidBodyHandle};
+use rapier2d::prelude::{
+    ColliderBuilder, ColliderHandle, RevoluteJointBuilder, RigidBodyBuilder, RigidBodyHandle,
+};
 
-use crate::{player::Facing, space::Space, texture_loader::ClientTextureLoader, weapons::{lmg::{ weapon_save::LMGSave}, sledge::weapon_save::SledgeSave}, ClientId};
+use crate::{
+    ClientId,
+    player::Facing,
+    space::Space,
+    texture_loader::ClientTextureLoader,
+    weapons::{lmg::weapon_save::LMGSave, sledge::weapon_save::SledgeSave},
+};
 
 #[derive(PartialEq, Clone, Debug)]
 pub struct Sledge {
     rigid_body: RigidBodyHandle,
-    collider: ColliderHandle
+    collider: ColliderHandle,
 }
 
-
 impl Sledge {
-
-    pub fn new(space: &mut Space, _pos: glamx::Vec2, _owner: ClientId, player_rigid_body_handle: Option<RigidBodyHandle>) -> Self {
-        
-        let body = space.rigid_body_set.insert(
-            RigidBodyBuilder::dynamic()
-        );
+    pub fn new(
+        space: &mut Space,
+        _pos: glamx::Vec2,
+        _owner: ClientId,
+        player_rigid_body_handle: Option<RigidBodyHandle>,
+    ) -> Self {
+        let body = space.rigid_body_set.insert(RigidBodyBuilder::dynamic());
 
         let collider = space.collider_set.insert_with_parent(
-            ColliderBuilder::cuboid(10., 5.), 
-            body, 
-            &mut space.rigid_body_set
+            ColliderBuilder::cuboid(10., 5.),
+            body,
+            &mut space.rigid_body_set,
         );
-        
+
         if let Some(player_rigid_body_handle) = player_rigid_body_handle {
             space.impulse_joint_set.insert(
-                player_rigid_body_handle, 
+                player_rigid_body_handle,
                 body,
                 RevoluteJointBuilder::new()
                     .local_anchor1(vec2(0., 0.))
                     .local_anchor2(vec2(30., 0.))
-                    .contacts_enabled(false), 
-                true
+                    .contacts_enabled(false),
+                true,
             );
         }
-        
+
         Self {
             rigid_body: body,
             collider: collider,
@@ -44,10 +51,7 @@ impl Sledge {
     }
 
     pub fn save(&self, _space: &Space) -> SledgeSave {
-        SledgeSave {
-
-
-        }
+        SledgeSave {}
     }
 
     pub async fn draw(&self, _space: &Space, _textures: &mut ClientTextureLoader, _facing: Facing) {
@@ -56,17 +60,16 @@ impl Sledge {
         // let collider = space.collider_set.get(self.collider).unwrap();
 
         //draw_hitbox(space, self.rigid_body, self.collider, WHITE);
-
     }
 
-    pub fn reload(&mut self) {
-        
-    }
+    pub fn reload(&mut self) {}
 
-    pub fn from_save(_save: LMGSave, space: &mut Space, player_rigid_body_handle: Option<RigidBodyHandle>, owner: ClientId) -> Self {
+    pub fn from_save(
+        _save: LMGSave,
+        space: &mut Space,
+        player_rigid_body_handle: Option<RigidBodyHandle>,
+        owner: ClientId,
+    ) -> Self {
         Self::new(space, glamx::Vec2::ZERO, owner, player_rigid_body_handle)
     }
-    
-
-    
 }

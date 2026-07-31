@@ -6,7 +6,13 @@ use macroquad::color::BLACK;
 use rapier2d::prelude::{ColliderBuilder, RigidBodyBuilder, RigidBodyType, RigidBodyVelocity};
 use serde::{Deserialize, Serialize};
 
-use crate::{Owner, TextureLoader, base_prop::{BaseProp, Material, PropId}, prop::Prop, prop_save::PropSave, space::Space};
+use crate::{
+    Owner, TextureLoader,
+    base_prop::{BaseProp, Material, PropId},
+    prop::Prop,
+    prop_save::PropSave,
+    space::Space,
+};
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct BasePropSave {
@@ -22,12 +28,12 @@ pub struct BasePropSave {
     pub material: Material,
     #[serde(default = "default_prop_name")]
     pub name: String,
-    #[serde(default="default_layer")]
+    #[serde(default = "default_layer")]
     pub layer: u32,
     // only provide voxels if they have been modified from what the image would generate
     #[serde(default)]
     pub voxels: Option<Vec<glamx::IVec2>>,
-    #[serde(default="default_body_type")]
+    #[serde(default = "default_body_type")]
     pub rigid_body_type: RigidBodyType,
     #[serde(default)]
     pub removed_voxels: Vec<glamx::IVec2>,
@@ -39,10 +45,9 @@ pub struct BasePropSave {
 
 #[typetag::serde]
 impl PropSave for BasePropSave {
-    fn load(&self, space: &mut Space, textures:TextureLoader) -> Box<dyn Prop>  {
+    fn load(&self, space: &mut Space, textures: TextureLoader) -> Box<dyn Prop> {
         Box::new(self.inner_load(space, textures))
     }
-
 }
 impl BasePropSave {
     pub fn inner_load(&self, space: &mut Space, textures: TextureLoader) -> BaseProp {
@@ -50,36 +55,32 @@ impl BasePropSave {
             RigidBodyType::Dynamic => RigidBodyBuilder::dynamic(),
             RigidBodyType::Fixed => RigidBodyBuilder::fixed(),
             RigidBodyType::KinematicPositionBased => RigidBodyBuilder::kinematic_position_based(),
-            RigidBodyType::KinematicVelocityBased => RigidBodyBuilder::kinematic_velocity_based()
+            RigidBodyType::KinematicVelocityBased => RigidBodyBuilder::kinematic_velocity_based(),
         };
 
         let body = space.rigid_body_set.insert(
-            body_builder
-                .pose(self.pos)
-                // .ccd_enabled(true)
-                // .soft_ccd_prediction(20.)
+            body_builder.pose(self.pos), // .ccd_enabled(true)
+                                         // .soft_ccd_prediction(20.)
         );
-
 
         let voxels = match textures {
             TextureLoader::Client(client_texture_loader) => {
-
-                let image = client_texture_loader.get(&self.sprite_path).get_texture_data();
+                let image = client_texture_loader
+                    .get(&self.sprite_path)
+                    .get_texture_data();
 
                 let max_voxel_y = ((image.height() * self.scale as usize) as i32 / 8) - 1;
 
                 match &self.voxels {
-                    Some(voxels) => {
-                        voxels.clone()
-                    },
+                    Some(voxels) => voxels.clone(),
                     None => {
+                        let mut voxels: Vec<IVec2> = Vec::new();
 
-
-                        let mut voxels: Vec<IVec2> = Vec::new(); 
-
-
-                        for scaled_x in (0..(image.width() * self.scale as usize) as u32).step_by(8)  {
-                            for scaled_y in (0..(image.height() * self.scale as usize) as u32).step_by(8)  {
+                        for scaled_x in (0..(image.width() * self.scale as usize) as u32).step_by(8)
+                        {
+                            for scaled_y in
+                                (0..(image.height() * self.scale as usize) as u32).step_by(8)
+                            {
                                 // create an average of the 8x8 neighborhood
                                 // start with bottom left
 
@@ -90,21 +91,23 @@ impl BasePropSave {
 
                                 for x_offset in 0..8 {
                                     for y_offset in 0..8 {
-
-                                        if scaled_x + x_offset >= (image.width() * self.scale as usize) as u32 {
-
+                                        if scaled_x + x_offset
+                                            >= (image.width() * self.scale as usize) as u32
+                                        {
                                             continue;
                                         }
 
-                                        if scaled_y + y_offset >= (image.height() * self.scale as usize) as u32 {
-
+                                        if scaled_y + y_offset
+                                            >= (image.height() * self.scale as usize) as u32
+                                        {
                                             continue;
                                         }
-
 
                                         // we need to divide by the scale to get the closest ACTUAL pixel.
-                                        let pixel = image.get_pixel((scaled_x + x_offset) / self.scale as u32, (scaled_y + y_offset) / self.scale as u32);
-
+                                        let pixel = image.get_pixel(
+                                            (scaled_x + x_offset) / self.scale as u32,
+                                            (scaled_y + y_offset) / self.scale as u32,
+                                        );
 
                                         color.r += pixel.r;
                                         color.g += pixel.g;
@@ -112,42 +115,31 @@ impl BasePropSave {
                                         color.a += pixel.a;
 
                                         pixel_count += 1;
-
                                     }
                                 }
-
 
                                 color.r /= pixel_count as f32;
                                 color.g /= pixel_count as f32;
                                 color.b /= pixel_count as f32;
                                 //color.a /= pixel_count as f32;
 
-
                                 if color.a > 0. {
-
                                     let voxel_x = scaled_x as i32 / 8;
                                     let current_voxel_y = scaled_y as i32 / 8;
 
                                     let flipped_y = max_voxel_y - current_voxel_y;
 
-                                    voxels.push(
-
-
-                                        IVec2::new(voxel_x, flipped_y)
-
-
-                                    );
+                                    voxels.push(IVec2::new(voxel_x, flipped_y));
                                 } else {
-
                                 }
                             }
                         }
 
                         voxels
-                    },
+                    }
                 }
-            },
-            TextureLoader::Server(server_texture_loader) =>  {
+            }
+            TextureLoader::Server(server_texture_loader) => {
                 let image = server_texture_loader.get(&self.sprite_path);
 
                 let max_voxel_y = ((image.height() * self.scale as u32) as i32 / 8) - 1;
@@ -155,11 +147,12 @@ impl BasePropSave {
                 match &self.voxels {
                     Some(voxels) => voxels.clone(),
                     None => {
-
                         let mut voxels: Vec<IVec2> = Vec::new();
 
-                        for scaled_x in (0..(image.width() * self.scale as u32) as u32).step_by(8)  {
-                            for scaled_y in (0..(image.height() * self.scale as u32) as u32).step_by(8)  {
+                        for scaled_x in (0..(image.width() * self.scale as u32) as u32).step_by(8) {
+                            for scaled_y in
+                                (0..(image.height() * self.scale as u32) as u32).step_by(8)
+                            {
                                 // create an average of the 8x8 neighborhood
                                 // start with bottom left
 
@@ -170,21 +163,23 @@ impl BasePropSave {
 
                                 for x_offset in 0..8 {
                                     for y_offset in 0..8 {
-
-                                        if scaled_x + x_offset >= (image.width() * self.scale as u32) as u32 {
-
+                                        if scaled_x + x_offset
+                                            >= (image.width() * self.scale as u32) as u32
+                                        {
                                             continue;
                                         }
 
-                                        if scaled_y + y_offset >= (image.height() * self.scale as u32) as u32 {
-
+                                        if scaled_y + y_offset
+                                            >= (image.height() * self.scale as u32) as u32
+                                        {
                                             continue;
                                         }
-
 
                                         // we need to divide by the scale to get the closest ACTUAL pixel.
-                                        let pixel = image.get_pixel((scaled_x + x_offset) / self.scale as u32, (scaled_y + y_offset) / self.scale as u32);
-
+                                        let pixel = image.get_pixel(
+                                            (scaled_x + x_offset) / self.scale as u32,
+                                            (scaled_y + y_offset) / self.scale as u32,
+                                        );
 
                                         color.r += pixel[0] as f32 / 255.;
                                         color.g += pixel[1] as f32 / 255.;
@@ -192,64 +187,44 @@ impl BasePropSave {
                                         color.a += pixel[3] as f32 / 255.;
 
                                         pixel_count += 1;
-
                                     }
                                 }
-
 
                                 color.r /= pixel_count as f32;
                                 color.g /= pixel_count as f32;
                                 color.b /= pixel_count as f32;
                                 //color.a /= pixel_count as f32;
 
-
                                 if color.a > 0. {
-
                                     let voxel_x = scaled_x as i32 / 8;
                                     let current_voxel_y = scaled_y as i32 / 8;
 
                                     let flipped_y = max_voxel_y - current_voxel_y;
 
-
-                                    voxels.push(
-
-
-                                        IVec2::new(voxel_x, flipped_y)
-
-
-                                    );
+                                    voxels.push(IVec2::new(voxel_x, flipped_y));
                                 } else {
-
                                 }
                             }
                         }
 
                         voxels
-                    },
+                    }
                 }
-            },
+            }
         };
 
         let collider_handle = space.collider_set.insert_with_parent(
-            ColliderBuilder::voxels(
-                glamx::Vec2::new(8., 8.,),
-                &voxels
-            ),
+            ColliderBuilder::voxels(glamx::Vec2::new(8., 8.), &voxels),
             body,
-            &mut space.rigid_body_set
+            &mut space.rigid_body_set,
         );
-
 
         let id = match self.id {
             Some(id) => id,
             None => PropId::new(),
         };
 
-
-
-
         let base_prop = BaseProp {
-            
             last_tick_removed_voxels: vec![],
             voxels_modified_last_tick: true, // initializing this to true to make draw_mask() run, but maybe this should be improved
             last_received_position_update: web_time::Instant::now(),
@@ -279,16 +254,11 @@ impl BasePropSave {
             last_ownership_change: web_time::Instant::now(), // this could also be an issue
             last_sent_position_update: web_time::Instant::now(),
             destruction_material_handle: None,
-
-
         };
 
         base_prop
     }
 }
-
-
-
 
 fn default_sync_physics() -> bool {
     true

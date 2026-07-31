@@ -6,5 +6,5 @@ pub enum SpawnerCategory {
     Decoration,
     Background,
     Prop,
-    Tile
+    Tile,
 }

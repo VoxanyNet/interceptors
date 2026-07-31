@@ -4,27 +4,36 @@ use delegate::delegate;
 use macroquad::{color::Color, math::Vec2};
 use rapier2d::prelude::{ColliderHandle, ImpulseJointHandle, RigidBodyHandle};
 
-use crate::{TickContext, area::AreaContext, items::{ConsumedStatus, Item, item_save::ItemSave}, player::{Facing, PlayerContext}, space::Space, texture_loader::ClientTextureLoader, weapons::{ItemOwnerContext, Weapon, weapon::weapon::{BaseWeapon, WeaponOwner}}};
+use crate::{
+    TickContext,
+    area::AreaContext,
+    items::{ConsumedStatus, Item, item_save::ItemSave},
+    player::{Facing, PlayerContext},
+    space::Space,
+    texture_loader::ClientTextureLoader,
+    weapons::{
+        ItemOwnerContext, Weapon,
+        weapon::weapon::{BaseWeapon, WeaponOwner},
+    },
+};
 
 #[derive(PartialEq, Clone, Debug)]
 pub struct SMG {
-    pub weapon_base: BaseWeapon
+    pub weapon_base: BaseWeapon,
 }
 
 impl SMG {
-
     pub fn new(
-        owner: WeaponOwner, 
-        player_rigid_body_handle: Option<RigidBodyHandle>, 
-        facing: Facing
+        owner: WeaponOwner,
+        player_rigid_body_handle: Option<RigidBodyHandle>,
+        facing: Facing,
     ) -> Self {
-
         Self {
             weapon_base: BaseWeapon::new(
-                owner, 
-                player_rigid_body_handle, 
-                PathBuf::from("assets\\smg.png"), 
-                2., 
+                owner,
+                player_rigid_body_handle,
+                PathBuf::from("assets\\smg.png"),
+                2.,
                 Some(0.),
                 Some(1.),
                 PathBuf::from("assets\\sounds\\smg\\smg_middle.wav"),
@@ -43,14 +52,11 @@ impl SMG {
                 100000.,
                 web_time::Duration::from_millis(50),
                 Some(PathBuf::from_str("assets\\sounds\\smg\\smg_start.wav").unwrap()),
-                Some(PathBuf::from_str("assets\\sounds\\smg\\smg_end.wav").unwrap())
+                Some(PathBuf::from_str("assets\\sounds\\smg\\smg_end.wav").unwrap()),
             ),
         }
     }
-
 }
-
-
 
 // technically this isnt needed because we delegate as_weapon to the base weapon anyways?
 impl Weapon for SMG {
@@ -64,7 +70,6 @@ impl Weapon for SMG {
     }
 }
 impl Item for SMG {
-
     fn same(&self, other: &dyn Item) -> bool {
         if let Some(other_concrete) = other.downcast_ref::<Self>() {
             other_concrete == self
@@ -81,8 +86,8 @@ impl Item for SMG {
             fn stackable(&self) -> bool;
             fn save(&self, space: &Space) -> Box<dyn ItemSave>;
             fn draw_preview(
-                &self, 
-                ctx: &mut TickContext, 
+                &self,
+                ctx: &mut TickContext,
                 size: f32,
                 layer: u32,
                 draw_pos: Vec2,
@@ -95,32 +100,31 @@ impl Item for SMG {
                 size: f32
             ) -> Vec2;
 
-            
+
             fn draw_active(&self, ctx: &mut TickContext, space: &Space);
 
             fn name(&self) -> String;
 
             fn equip(
-                &mut self, 
-                ctx: &mut TickContext, 
-                area_context: &mut AreaContext, 
+                &mut self,
+                ctx: &mut TickContext,
+                area_context: &mut AreaContext,
                 player_context: &mut PlayerContext
             );
 
             fn unequip(
-                &mut self, 
-                ctx: &mut TickContext, 
-                area_context: &mut AreaContext, 
+                &mut self,
+                ctx: &mut TickContext,
+                area_context: &mut AreaContext,
                 player_context: &mut PlayerContext
             );
 
             fn tick(
                 &mut self,
-                ctx: &mut TickContext, 
-                area_context: &mut AreaContext, 
+                ctx: &mut TickContext,
+                area_context: &mut AreaContext,
                 player_context: &mut PlayerContext
             );
         }
     }
 }
-

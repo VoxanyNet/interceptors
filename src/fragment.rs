@@ -10,11 +10,16 @@ pub struct Fragment {
     texture_source: Rect,
     body: RigidBodyHandle,
     collider: ColliderHandle,
-    scale: f32
+    scale: f32,
 }
 
 impl Fragment {
-    pub fn new(_space: &mut Space, _texture: PathBuf, _texture_source: Rect, _mass: f32, _scale: f32) {
-        
+    pub fn new(
+        _space: &mut Space,
+        _texture: PathBuf,
+        _texture_source: Rect,
+        _mass: f32,
+        _scale: f32,
+    ) {
     }
 }

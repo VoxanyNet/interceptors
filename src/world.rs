@@ -1,9 +1,7 @@
-
-
 use crate::{TickContext, area::Area};
 
 pub struct World {
-    pub areas: Vec<Area>
+    pub areas: Vec<Area>,
 }
 
 impl World {
@@ -14,9 +12,7 @@ impl World {
     }
 
     pub fn empty() -> Self {
-        Self {
-            areas: Vec::new(),
-        }
+        Self { areas: Vec::new() }
     }
 
     pub fn draw_hud(&self, ctx: &mut TickContext) {
@@ -25,15 +21,9 @@ impl World {
         }
     }
 
-    pub fn draw(
-        &mut self, 
-        ctx: &mut TickContext
-    ) {
-        
+    pub fn draw(&mut self, ctx: &mut TickContext) {
         for area in &mut self.areas {
-            area.draw(
-                ctx
-            )
+            area.draw(ctx)
         }
-    } 
+    }
 }

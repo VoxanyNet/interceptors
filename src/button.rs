@@ -1,9 +1,13 @@
 use std::path::PathBuf;
 
-use macroquad::{color::WHITE, input::{is_mouse_button_down, is_mouse_button_released}, math::{Rect, Vec2}, texture::{DrawTextureParams, draw_texture_ex}};
+use macroquad::{
+    color::WHITE,
+    input::{is_mouse_button_down, is_mouse_button_released},
+    math::{Rect, Vec2},
+    texture::{DrawTextureParams, draw_texture_ex},
+};
 
 use crate::texture_loader::ClientTextureLoader;
-
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Button {
@@ -16,46 +20,37 @@ pub struct Button {
 }
 
 impl Button {
-
-    pub fn new(rect: Rect, image:Option<PathBuf>) -> Self {
+    pub fn new(rect: Rect, image: Option<PathBuf>) -> Self {
         Self {
             hovered: false,
             newly_hovered: false,
             down: false,
             released: false,
             rect,
-            image
+            image,
         }
     }
 
     pub fn draw(&self, textures: &ClientTextureLoader) {
-
         if let Some(image) = &self.image {
-
             let texture = textures.get(image);
             draw_texture_ex(
-                texture, 
-                self.rect.x, 
-                self.rect.y, 
-                WHITE, 
+                texture,
+                self.rect.x,
+                self.rect.y,
+                WHITE,
                 DrawTextureParams {
                     dest_size: Some(Vec2::new(self.rect.w, self.rect.h)),
                     ..Default::default()
-                }
+                },
             );
         }
-        
     }
 
     pub fn update(&mut self, mouse_pos: Vec2) {
-
-        
-        if self.rect.contains(
-            mouse_pos
-        ) {
-
+        if self.rect.contains(mouse_pos) {
             self.newly_hovered = false;
-            
+
             if self.hovered == false {
                 self.newly_hovered = true;
             }
