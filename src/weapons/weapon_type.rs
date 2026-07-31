@@ -1,8 +1,6 @@
 use derive_more::From;
-use macroquad::{color::Color, math::Vec2};
-use rapier2d::prelude::{ColliderHandle, ImpulseJointHandle, RigidBodyHandle};
 
-use crate::{TickContext, area::AreaContext, enemy::EnemyContext, items::Item, player::{Facing, Player, PlayerContext}, space::Space, texture_loader::ClientTextureLoader, weapons::{lmg::weapon::LMG, shotgun::weapon::Shotgun, smg::weapon::SMG, weapon_fire_context::WeaponFireContext, weapon_type_save::WeaponTypeSave}};
+use crate::{enemy::EnemyContext, player::PlayerContext};
 
 // in order to be an equipable weapon your weapon must be part of this enum 
 // #[derive(PartialEq, Clone, Debug, From)]

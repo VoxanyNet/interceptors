@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle};
 
-use crate::{Owner, TextureLoader, TickContext, draw_texture_onto_physics_body, space::Space, texture_loader::ClientTextureLoader};
+use crate::{Owner, TextureLoader, TickContext, draw_texture_onto_physics_body, space::Space};
 
 #[derive(Debug, Clone)]
 pub struct BodyPart {

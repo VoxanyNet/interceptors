@@ -1,10 +1,9 @@
-use async_trait::async_trait;
 use glamx::{Pose2,};
-use macroquad::{color::Color, math::vec2, shapes::{DrawRectangleParams, draw_rectangle_ex}};
+use macroquad::color::Color;
 use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyVelocity};
 use serde::{Deserialize, Serialize};
 
-use crate::{DrawRectangleParameters, TickContext, drawable::{DrawContext, Drawable}, rapier_to_macroquad, space::Space, uuid_u64};
+use crate::{DrawRectangleParameters, TickContext, rapier_to_macroquad, space::Space, uuid_u64};
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, Copy, PartialEq)]
 pub struct DissolvedPixelId {

@@ -1,14 +1,13 @@
 
-use std::{any::Any, collections::HashSet, fs::read_to_string, path::PathBuf};
+use std::{collections::HashSet, fs::read_to_string, path::PathBuf};
 
-use async_trait::async_trait;
 use glamx::{IVec2, Pose2, vec2};
 use image::{GenericImageView, Pixel};
-use macroquad::{audio::play_sound_once, camera::{Camera2D, set_camera}, color::{BLACK, BLUE, Color, GREEN, RED, VIOLET, WHITE}, input::{KeyCode, is_key_pressed}, math::{Rect, Vec2}, miniquad::gl::glBlendColor, prelude::{MaterialParams, gl_use_default_material, gl_use_material, load_material}, shapes::{draw_circle, draw_rectangle}, text::{TextParams, draw_text, draw_text_ex}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex, render_target}, ui::Drag::No, window::{clear_background, get_internal_gl}};
-use rapier2d::prelude::{AxisMask, ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType, RigidBodyVelocity, SharedShape, VoxelData};
+use macroquad::{color::{BLACK, Color, WHITE}, math::{Rect, Vec2}, texture::{DrawTextureParams, RenderTarget, Texture2D, render_target}};
+use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType, RigidBodyVelocity, SharedShape, VoxelData};
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIter};
-use crate::{ClearBackgroundParameters, ClientId, ClientTickContext, DrawCommand, DrawNormalParameters, DrawRectangleParameters, DrawTextureParameters, NormalsCommand, Owner, Prefabs, SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters, area::{self, Area, AreaContext, AreaId}, base_prop_save::BasePropSave, dissolved_pixel::DissolvedPixel, draw_preview, drawable::Drawable, editor_context_menu::{EditorContextMenu, EditorContextMenuData}, flood_fill, get_preview_resolution, material_loader::ExclusiveMaterialHandle, prop::Prop, prop_save::PropSave, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, updates::NetworkPacket, uuid_u64, weapons::bullet_impact_data::BulletImpactData};
+use crate::{ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawNormalParameters, DrawRectangleParameters, DrawTextureParameters, NormalsCommand, Owner, Prefabs, SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters, area::{AreaContext, AreaId}, base_prop_save::BasePropSave, dissolved_pixel::DissolvedPixel, draw_preview, editor_context_menu::{EditorContextMenu, EditorContextMenuData}, flood_fill, get_preview_resolution, material_loader::ExclusiveMaterialHandle, prop::Prop, prop_save::PropSave, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, updates::NetworkPacket, uuid_u64, weapons::bullet_impact_data::BulletImpactData};
 
 
 
@@ -160,12 +159,12 @@ impl Prop for BaseProp {
         
         
         let body = space.rigid_body_set.get(self.rigid_body_handle).unwrap();
-        let collider = space.collider_set.get(self.collider_handle).unwrap();
+        let _collider = space.collider_set.get(self.collider_handle).unwrap();
         let macroquad_pos = rapier_to_macroquad(body.translation());
         let size = Vec2::new(texture.width() * self.scale, texture.height() * self.scale);
         let pivot = Vec2::new(size.x , size.y);
-        let mut color = WHITE;
-        if let Some(lifespan) = self.lifespan {
+        let color = WHITE;
+        if let Some(_lifespan) = self.lifespan {
             // if (lifespan - self.spawned.elapsed()).as_secs() <= 5 {
 
             //     //color.a = (lifespan.as_secs_f32() - self.spawned.elapsed().as_secs_f32()) / 5.
@@ -519,7 +518,7 @@ impl BaseProp {
             }
         }
 
-        for (idx, seed) in potential_island_seeds
+        for (_idx, seed) in potential_island_seeds
             .iter()
             .enumerate() {
 
@@ -897,7 +896,7 @@ impl BaseProp {
     }
 
 
-    pub fn play_impact_sound(&mut self, space: &Space, ctx: &mut ClientTickContext) {
+    pub fn play_impact_sound(&mut self, space: &Space, _ctx: &mut ClientTickContext) {
         for contact_pair in space.narrow_phase.contact_graph().interactions().into_iter() {
             if contact_pair.collider1 == self.collider_handle || contact_pair.collider2 == self.collider_handle {
                 // dbg!(&contact_pair.manifolds);
@@ -924,7 +923,7 @@ impl BaseProp {
     ) {
     
 
-        let voxels = space.collider_set.get_mut(self.collider_handle).unwrap().shape_mut().as_voxels_mut().unwrap();
+        let _voxels = space.collider_set.get_mut(self.collider_handle).unwrap().shape_mut().as_voxels_mut().unwrap();
 
 
         // for voxel in voxels.voxels() {
@@ -937,7 +936,7 @@ impl BaseProp {
         }
 
 
-        let current_velocity = *space.rigid_body_set.get(self.rigid_body_handle).unwrap().vels();
+        let _current_velocity = *space.rigid_body_set.get(self.rigid_body_handle).unwrap().vels();
         let current_position = space.rigid_body_set.get(self.rigid_body_handle).unwrap().position();
 
         if self.last_pos_update.elapsed().as_millis() > 16
@@ -1042,7 +1041,7 @@ impl BaseProp {
         space: &mut Space,
         impacted_voxels: &Vec<glamx::IVec2>, // this is for a dumb fix
         lifespan: Option<web_time::Duration>,
-        collide_with_players: bool,
+        _collide_with_players: bool,
         sync_physics: bool
     ) -> Self { 
 

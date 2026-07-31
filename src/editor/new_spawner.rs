@@ -1,7 +1,6 @@
-use std::ops::Range;
 
-use interceptors_lib::{DrawRectangleParameters, TextureLoader, TickContext, area::Area, button::Button, items::{Item, prop::prop_item::SimplePropItem::{self, WoodenBox}}, player::PlayerId, weapons::{smg::weapon::SMG, weapon::weapon::WeaponOwner}};
-use macroquad::{color::{BLACK, GRAY, WHITE}, input::mouse_position, math::{self, Rect, Vec2}, ui::Drag::No, window::{screen_height, screen_width}};
+use interceptors_lib::{DrawRectangleParameters, TickContext, area::Area, button::Button, items::{Item, prop::prop_item::SimplePropItem::{self}}, player::PlayerId, weapons::{smg::weapon::SMG, weapon::weapon::WeaponOwner}};
+use macroquad::{color::GRAY, input::mouse_position, math::{self, Rect, Vec2}, window::{screen_height, screen_width}};
 use interceptors_lib::player::Facing;
 
 pub struct NewSpawner {
@@ -29,7 +28,7 @@ impl NewSpawner {
             )
         ];
 
-        for x in 0..100 {
+        for _x in 0..100 {
             items.push(Box::new(SimplePropItem::WoodenBox));
         }
         Self {
@@ -42,7 +41,7 @@ impl NewSpawner {
         }
     }
 
-    pub fn tick(&mut self, area: &mut Area) {
+    pub fn tick(&mut self, _area: &mut Area) {
 
         let current_screen_size = (screen_width(), screen_height());
 
@@ -92,7 +91,7 @@ impl NewSpawner {
         let rows = self.rows();
 
         for item_index in self.items_index..(self.items_index + (rows * items_per_row)) {
-            if let Some(item) = self.items.get(item_index) {
+            if let Some(_item) = self.items.get(item_index) {
 
                 let row = item_index / items_per_row;
 
@@ -136,7 +135,7 @@ impl NewSpawner {
                     y: 75. + row as f32 * 60.,
                 };
 
-                let button = self.buttons.get(item_index - self.items_index).unwrap();
+                let _button = self.buttons.get(item_index - self.items_index).unwrap();
 
                 
                 // let color = match button.hovered {

@@ -2,7 +2,7 @@ use std::{path::PathBuf, str::FromStr};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{TickContext, draw_preview, drawable::{DrawContext, Drawable}, get_preview_resolution, items::{ConsumedStatus, Item, item_save::ItemSave}, prop::Prop, props::wooden_box::wooden_box::WoodenBox, weapons::ItemOwnerContext};
+use crate::{TickContext, draw_preview, drawable::{DrawContext, Drawable}, get_preview_resolution, items::{ConsumedStatus, Item, item_save::ItemSave}, weapons::ItemOwnerContext};
 
 
 // Props: The actual prop in the game world
@@ -44,15 +44,15 @@ impl Item for SimplePropItem {
         None
     }
 
-    fn save(&self, space: &crate::space::Space) -> Box<dyn crate::items::item_save::ItemSave> {
+    fn save(&self, _space: &crate::space::Space) -> Box<dyn crate::items::item_save::ItemSave> {
         Box::new(self.clone())
     }
 
-    fn use_hold(&mut self, ctx: &mut crate::TickContext, area_context: &mut crate::area::AreaContext,  weapon_owner_context: &mut ItemOwnerContext) -> ConsumedStatus {
+    fn use_hold(&mut self, _ctx: &mut crate::TickContext, _area_context: &mut crate::area::AreaContext,  _weapon_owner_context: &mut ItemOwnerContext) -> ConsumedStatus {
         todo!()
     }
 
-    fn use_released(&mut self, ctx: &mut crate::TickContext, area_context: &mut crate::area::AreaContext,  weapon_owner_context: &mut ItemOwnerContext) -> ConsumedStatus {
+    fn use_released(&mut self, _ctx: &mut crate::TickContext, _area_context: &mut crate::area::AreaContext,  _weapon_owner_context: &mut ItemOwnerContext) -> ConsumedStatus {
         todo!()
     }
 
@@ -92,7 +92,7 @@ impl Item for SimplePropItem {
         get_preview_resolution(size, textures, &preview_texture_path)
     }
 
-    fn draw_active(&self, ctx: &mut TickContext, space: &crate::space::Space) {
+    fn draw_active(&self, _ctx: &mut TickContext, _space: &crate::space::Space) {
         todo!()
     }
 
@@ -102,27 +102,27 @@ impl Item for SimplePropItem {
 
     fn equip(
         &mut self, 
-        ctx: &mut crate::TickContext, 
-        area_context: &mut crate::area::AreaContext, 
-        player_context: &mut crate::player::PlayerContext
+        _ctx: &mut crate::TickContext, 
+        _area_context: &mut crate::area::AreaContext, 
+        _player_context: &mut crate::player::PlayerContext
     ) {
         todo!()
     }
 
     fn unequip(
         &mut self, 
-        ctx: &mut crate::TickContext, 
-        area_context: &mut crate::area::AreaContext, 
-        player_context: &mut crate::player::PlayerContext
+        _ctx: &mut crate::TickContext, 
+        _area_context: &mut crate::area::AreaContext, 
+        _player_context: &mut crate::player::PlayerContext
     ) {
         todo!()
     }
 
     fn tick(
         &mut self,
-        ctx: &mut crate::TickContext, 
-        area_context: &mut crate::area::AreaContext, 
-        player_context: &mut crate::player::PlayerContext
+        _ctx: &mut crate::TickContext, 
+        _area_context: &mut crate::area::AreaContext, 
+        _player_context: &mut crate::player::PlayerContext
     ) {
         todo!()
     }
@@ -140,7 +140,7 @@ impl ItemSave for SimplePropItem {
 impl Drawable for SimplePropItem {
 
 
-    async fn draw(&mut self, draw_context: &DrawContext ) {
+    async fn draw(&mut self, _draw_context: &DrawContext ) {
         todo!()
     }
     fn draw_layer(&self) -> u32 {

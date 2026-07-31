@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use macroquad::{color::Color, math::Vec2};
-use rapier2d::prelude::{ImpulseJointHandle, RigidBodyHandle};
+use macroquad::math::Vec2;
+use rapier2d::prelude::RigidBodyHandle;
 
-use crate::{ClientId, TickContext, area::AreaContext, player::{Facing, PlayerContext}, space::Space, texture_loader::ClientTextureLoader, weapons::{shotgun::weapon_save::ShotgunSave, weapon::weapon::{BaseWeapon, WeaponOwner}, weapon_fire_context::WeaponFireContext, weapon_type::ShooterContext}};
+use crate::{player::Facing, weapons::weapon::weapon::{BaseWeapon, WeaponOwner}};
 
 #[derive(PartialEq, Clone, Debug)]
 pub struct Shotgun {

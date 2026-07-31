@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use glamx::{IVec2, Pose2};
 use image::GenericImageView;
-use macroquad::{color::BLACK, ui::Drag::No};
-use rapier2d::{na::base, prelude::{ColliderBuilder, RigidBodyBuilder, RigidBodyType, RigidBodyVelocity}};
+use macroquad::color::BLACK;
+use rapier2d::prelude::{ColliderBuilder, RigidBodyBuilder, RigidBodyType, RigidBodyVelocity};
 use serde::{Deserialize, Serialize};
 
 use crate::{Owner, TextureLoader, base_prop::{BaseProp, Material, PropId}, prop::Prop, prop_save::PropSave, space::Space};

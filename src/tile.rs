@@ -5,7 +5,7 @@ use macroquad::{color::{GRAY, WHITE}, math::Vec2, texture::{draw_texture_ex, Dra
 use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle};
 use serde::{Deserialize, Serialize};
 
-use crate::{TextureLoader, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, uuid_u64};
+use crate::{rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, uuid_u64};
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, Copy, PartialEq)]
 pub struct TileId {

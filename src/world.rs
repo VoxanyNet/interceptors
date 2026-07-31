@@ -1,7 +1,6 @@
 
-use macroquad::{camera::Camera2D, math::Rect};
 
-use crate::{ClientId, ClientTickContext, Prefabs, ServerIO, TickContext, area::Area, font_loader::FontLoader, material_loader::MaterialLoader, texture_loader::ClientTextureLoader};
+use crate::{TickContext, area::Area};
 
 pub struct World {
     pub areas: Vec<Area>

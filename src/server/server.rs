@@ -1,9 +1,9 @@
 use std::{fs::read_to_string, process::exit};
 
 use glamx::Pose2;
-use interceptors_lib::{ClientId, Owner, Prefabs, ServerAssets, ServerIO, ServerTickContext, TickContext, area::{Area, AreaId, AreaSave}, base_prop::{BaseProp, PropUpdateOwner}, bullet_trail::BulletTrail, dissolved_pixel::DissolvedPixel, dropped_item::DroppedItem, enemy::Enemy, load_assets_server, load_prefabs, player::{ItemSlot, Player}, updates::{LoadArea, NetworkPacket, PlayerDespawnUpdate}, world::World};
+use interceptors_lib::{ClientId, Owner, Prefabs, ServerAssets, ServerIO, ServerTickContext, TickContext, area::{Area, AreaSave}, base_prop::PropUpdateOwner, bullet_trail::BulletTrail, dissolved_pixel::DissolvedPixel, dropped_item::DroppedItem, enemy::Enemy, load_assets_server, load_prefabs, player::{ItemSlot, Player}, updates::{LoadArea, NetworkPacket, PlayerDespawnUpdate}, world::World};
 use macroquad::color::WHITE;
-use rapier2d::{geometry::VoxelData, parry::utils::hashset::HashSet, prelude::SharedShape};
+use rapier2d::{geometry::VoxelData, prelude::SharedShape};
 use tungstenite::Message;
 
 pub struct Server {
@@ -267,7 +267,7 @@ pub fn handle_new_client(&mut self, new_client: ClientId) {
                         client_id
                     );
                 }
-                NetworkPacket::SetPropVoxel(update) => {
+                NetworkPacket::SetPropVoxel(_update) => {
                     panic!();
                     // just forward it for now
                     self.network_io.send_all_except(
@@ -293,7 +293,7 @@ pub fn handle_new_client(&mut self, new_client: ClientId) {
                         }
                     ).unwrap();
 
-                    let mut prop = area.props.iter_mut().find(|prop| {prop.id() == update.id});
+                    let prop = area.props.iter_mut().find(|prop| {prop.id() == update.id});
 
                     // if prop.is_none() {
                     //     if let Some(computer) = &mut area.computer {

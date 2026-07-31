@@ -1,4 +1,4 @@
-use std::{env::temp_dir, fs::{self}, path::PathBuf, process::Command, time::SystemTime};
+use std::{env::temp_dir, fs::{self}, path::PathBuf, time::SystemTime};
 
 use macroquad::{color::{DARKGRAY, GRAY, WHITE}, input::{KeyCode, is_key_down, is_key_released, is_mouse_button_released, mouse_position}, math::{Rect, Vec2}, shapes::draw_rectangle, text::draw_text};
 use rapier2d::prelude::{ColliderHandle, RigidBodyHandle};

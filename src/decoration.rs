@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use macroquad::{color::WHITE, math::{Rect, Vec2}, texture::{draw_texture_ex, DrawTextureParams}};
+use macroquad::{color::WHITE, math::{Rect, Vec2}, texture::DrawTextureParams};
 use serde::{Deserialize, Serialize};
 
-use crate::{DrawCommand, DrawTextureParameters, TickContext, drawable::Drawable, editor_context_menu::{DataEditorContext, EditorContextMenu, EditorContextMenuData}, space::Space};
+use crate::{DrawCommand, DrawTextureParameters, TickContext, editor_context_menu::{DataEditorContext, EditorContextMenu, EditorContextMenuData}, space::Space};
 
 // literally just a sprite with position and size
 #[derive(Clone, PartialEq)]

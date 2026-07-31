@@ -1,6 +1,4 @@
-use strum::{Display, EnumIter};
 
-use crate::{base_prop::BaseProp, props::wooden_box::wooden_box::WoodenBox};
 
 pub mod wooden_box;
 

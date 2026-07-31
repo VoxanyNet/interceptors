@@ -2,7 +2,7 @@ use glamx::Vec2;
 use macroquad::{color::{Color, WHITE}, shapes::draw_line};
 use serde::{Deserialize, Serialize};
 
-use crate::{ClientId, Owner, TickContext, area::AreaId, drawable::Drawable, rapier_to_macroquad, uuid_u64};
+use crate::{Owner, TickContext, area::AreaId, drawable::Drawable, rapier_to_macroquad, uuid_u64};
 
 #[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct BulletTrailId {

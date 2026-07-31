@@ -1,7 +1,7 @@
 use std::{fs::read_to_string, path::PathBuf, str::FromStr};
 
 use glamx::Pose2;
-use interceptors_lib::{EditorTickContext, TickContext, area::Area, background::{Background, BackgroundSave}, base_prop::BaseProp, base_prop_save::BasePropSave, button::Button, decoration::{Decoration, DecorationSave}, drawable::{DrawContext, Drawable}, prop::Prop, space::Space, texture_loader::ClientTextureLoader, tile::{Tile, TileSave}};
+use interceptors_lib::{TickContext, area::Area, background::{Background, BackgroundSave}, base_prop::BaseProp, base_prop_save::BasePropSave, button::Button, decoration::{Decoration, DecorationSave}, drawable::Drawable, prop::Prop, space::Space, texture_loader::ClientTextureLoader, tile::{Tile, TileSave}};
 use macroquad::{color::{GREEN, LIGHTGRAY, WHITE}, input::{MouseButton, is_mouse_button_released, mouse_position}, math::{Rect, Vec2}, shapes::draw_rectangle_lines, text::draw_text};
 use strum::IntoEnumIterator;
 
@@ -291,10 +291,10 @@ impl Spawner {
             SpawnerCategory::Tile => {
                 let tile_save: TileSave = serde_json::from_str(&self.selected_prefab_json).unwrap();
 
-                let x_index = (ctx.rapier_cursor().x / 50.) as usize;
-                let y_index = ((ctx.rapier_cursor().y +25.) / 50.) as usize;
+                let _x_index = (ctx.rapier_cursor().x / 50.) as usize;
+                let _y_index = ((ctx.rapier_cursor().y +25.) / 50.) as usize;
 
-                let tile: Tile = Tile::from_save(tile_save);
+                let _tile: Tile = Tile::from_save(tile_save);
 
                 todo!()
 

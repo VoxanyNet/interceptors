@@ -3,7 +3,7 @@ use macroquad::{color::WHITE, math::Vec2};
 use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyVelocity};
 use serde::{Deserialize, Serialize};
 
-use crate::{Prefabs, TextureLoader, TickContext, area::AreaId, drawable::{DrawContext, Drawable}, items::{Item, item_save::ItemSave}, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, uuid_u64};
+use crate::{Prefabs, TextureLoader, TickContext, area::AreaId, items::{Item, item_save::ItemSave}, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, uuid_u64};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct DroppedItemId {
@@ -55,7 +55,7 @@ impl DroppedItem {
         save: DroppedItemSave, 
         space: &mut Space, 
         _prefabs: &Prefabs,
-        textures: TextureLoader
+        _textures: TextureLoader
     ) -> Self {
 
         let item = save.item.load();
@@ -174,9 +174,9 @@ impl DroppedItem {
         };
 
         // i need to find a better way to do this????
-        let textures = match ctx.textures() {
+        let _textures = match ctx.textures() {
             TextureLoader::Client(client_texture_loader) => client_texture_loader,
-            TextureLoader::Server(server_texture_loader) => panic!(),
+            TextureLoader::Server(_server_texture_loader) => panic!(),
         };
 
         self.item.draw_preview(

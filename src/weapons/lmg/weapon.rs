@@ -4,7 +4,7 @@ use macroquad::{color::Color, math::Vec2};
 use rapier2d::prelude::RigidBodyHandle;
 use delegate::delegate;
 
-use crate::{ClientId, TickContext, area::AreaContext, items::{ConsumedStatus, Item, item_save::ItemSave}, player::{Facing, PlayerContext}, space::Space, texture_loader::ClientTextureLoader, weapons::{ItemOwnerContext, Weapon, lmg::weapon_save::LMGSave, weapon::weapon::{BaseWeapon, WeaponOwner}, weapon_fire_context::WeaponFireContext, weapon_type::ShooterContext}};
+use crate::{TickContext, area::AreaContext, items::{ConsumedStatus, Item, item_save::ItemSave}, player::{Facing, PlayerContext}, space::Space, texture_loader::ClientTextureLoader, weapons::{ItemOwnerContext, Weapon, weapon::weapon::{BaseWeapon, WeaponOwner}}};
 
 #[derive(PartialEq, Clone, Debug)]
 pub struct LMG {

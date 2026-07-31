@@ -1,10 +1,9 @@
 
 
 use interceptors_lib::load_assets;
-use macroquad::{input::show_mouse, miniquad::{conf::{Icon, Platform}, window::request_quit}, prelude::ImageFormat, texture::Image, window::Conf};
-use wasm_logger::Config;
+use macroquad::{input::show_mouse, miniquad::conf::{Icon, Platform}, prelude::ImageFormat, texture::Image, window::Conf};
 
-use crate::{client::{Client}, main_menu::{MainMenu, MainMenuResult}};
+use crate::client::{Client};
 
 
 mod client;
@@ -48,7 +47,7 @@ pub fn set() -> Icon {
 }
 
 fn window_conf() -> Conf {
-    let mut conf = Conf {
+    let conf = Conf {
         window_title: "Interceptors".to_owned(),
         window_width: 900,
         window_height: 900,

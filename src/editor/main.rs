@@ -44,7 +44,7 @@ fn window_conf() -> Conf {
     // platform.linux_backend = macroquad::miniquad::conf::LinuxBackend::WaylandOnly;
     // platform.wayland_decorations = macroquad::miniquad::conf::WaylandDecorations::ServerWithLibDecorFallback;
 
-    let mut conf = Conf {
+    let conf = Conf {
         window_title: "Interceptors".to_owned(),
         window_width: 1280,
         window_height: 720,

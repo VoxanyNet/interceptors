@@ -1,12 +1,10 @@
-use std::{collections::{HashMap, HashSet, VecDeque}, f32::consts::PI, fmt::Debug, fs::read_to_string, marker::PhantomData, net::{TcpListener, TcpStream}, ops::Add, path::{Path, PathBuf}, process::exit, str::FromStr, time::Duration};
+use std::{collections::{HashMap, HashSet, VecDeque}, f32::consts::PI, fmt::Debug, fs::read_to_string, net::{TcpListener, TcpStream}, path::PathBuf, process::exit, str::FromStr};
 
 use derive_more::From;
-use downcast_rs::{Downcast, impl_downcast};
 use ewebsock::{WsReceiver, WsSender};
-use glamx::{IVec2, Vec3};
-use image::codecs::qoi;
-use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{Color, WHITE}, experimental::camera::mouse::Camera, input::{KeyCode, is_key_down, is_key_released, mouse_position}, math::{Rect, Vec2, Vec4, vec2}, miniquad::{self, gl::glFlush}, prelude::{Material, gl_use_default_material, gl_use_material, glam, load_material}, shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex}, text::{Font, TextParams, draw_text_ex}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex, render_target}, ui::Drag::No, window::{clear_background, get_internal_gl}};
-use rapier2d::{parry::query::Ray, prelude::{AxisMask, ColliderBuilder, ColliderHandle, QueryFilter, RigidBodyHandle, VoxelData, Voxels, VoxelsChunkRef}};
+use glamx::Vec3;
+use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{Color, WHITE}, input::{KeyCode, is_key_down, is_key_released, mouse_position}, math::{Rect, Vec2, Vec4, vec2}, prelude::{Material, gl_use_default_material, gl_use_material, glam}, shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex}, text::{Font, TextParams, draw_text_ex}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex, render_target}, window::{clear_background, get_internal_gl}};
+use rapier2d::{parry::query::Ray, prelude::{ColliderBuilder, ColliderHandle, QueryFilter, RigidBodyHandle, Voxels}};
 use serde::{Deserialize, Serialize};
 use strum::Display;
 use tungstenite::WebSocket;
@@ -764,7 +762,7 @@ pub fn draw_preview(
 
     let textures = match ctx.textures() {
         TextureLoader::Client(client_texture_loader) => client_texture_loader,
-        TextureLoader::Server(server_texture_loader) => panic!(),
+        TextureLoader::Server(_server_texture_loader) => panic!(),
     };
 
     let color = color.unwrap_or(WHITE);
@@ -1293,7 +1291,7 @@ impl DrawCommands {
         textures: &ClientTextureLoader, 
         default_camera: Option<&Camera2D>,
         fonts: &FontLoader,
-        materials: &MaterialLoader,
+        _materials: &MaterialLoader,
     ) {
 
 
@@ -1663,15 +1661,15 @@ impl<'a> TickContext<'a> {
                     debug_string
                 );
             },
-            TickContext::Server(server_tick_context) => {},
-            TickContext::Editor(editor_tick_context) => {},
+            TickContext::Server(_server_tick_context) => {},
+            TickContext::Editor(_editor_tick_context) => {},
         }
     }
 
-    pub fn textures(&self) -> TextureLoader {
+    pub fn textures(&self) -> TextureLoader<'_> {
         match self {
             TickContext::Client(client_tick_context) => client_tick_context.textures.into(),
-            TickContext::Server(server_tick_context) => todo!(),
+            TickContext::Server(_server_tick_context) => todo!(),
             TickContext::Editor(editor_tick_context) => editor_tick_context.textures.into(),
         }
     }
@@ -1681,7 +1679,7 @@ impl<'a> TickContext<'a> {
             TickContext::Client(client_tick_context) => {
                 client_tick_context.material_loader
             },
-            TickContext::Server(server_tick_context) => {
+            TickContext::Server(_server_tick_context) => {
                 unimplemented!()
             },
             TickContext::Editor(editor_tick_context) => {
@@ -1693,15 +1691,15 @@ impl<'a> TickContext<'a> {
     pub fn client_textures(&self) -> &ClientTextureLoader {
         match self {
             TickContext::Client(client_tick_context) => client_tick_context.textures,
-            TickContext::Server(server_tick_context) => unimplemented!(),
+            TickContext::Server(_server_tick_context) => unimplemented!(),
             TickContext::Editor(editor_tick_context) => editor_tick_context.textures,
         }
     }
 
     pub fn cursor(&self) -> glam::Vec2 {
         match self {
-            TickContext::Client(client_tick_context) => todo!(),
-            TickContext::Server(server_tick_context) => todo!(),
+            TickContext::Client(_client_tick_context) => todo!(),
+            TickContext::Server(_server_tick_context) => todo!(),
             TickContext::Editor(editor_tick_context) => *editor_tick_context.cursor,
         }
     }
@@ -1709,15 +1707,15 @@ impl<'a> TickContext<'a> {
     pub fn fonts(&self) -> &FontLoader {
         match self {
             TickContext::Client(client_tick_context) => client_tick_context.fonts,
-            TickContext::Server(server_tick_context) => unimplemented!(),
+            TickContext::Server(_server_tick_context) => unimplemented!(),
             TickContext::Editor(editor_tick_context) => editor_tick_context.fonts,
         }
     }
 
     pub fn rapier_cursor(&self) -> glamx::Vec2 {
         match self {
-            TickContext::Client(client_tick_context) => todo!(),
-            TickContext::Server(server_tick_context) => todo!(),
+            TickContext::Client(_client_tick_context) => todo!(),
+            TickContext::Server(_server_tick_context) => todo!(),
             TickContext::Editor(editor_tick_context) => *editor_tick_context.rapier_cursor,
         }
     }
@@ -1725,7 +1723,7 @@ impl<'a> TickContext<'a> {
     pub fn camera_rect(&self) -> Rect {
         match self {
             TickContext::Client(client_tick_context) => *client_tick_context.camera_rect,
-            TickContext::Server(server_tick_context) => unimplemented!(),
+            TickContext::Server(_server_tick_context) => unimplemented!(),
             TickContext::Editor(editor_tick_context) => *editor_tick_context.camera_rect,
         }
     }
@@ -1735,7 +1733,7 @@ impl<'a> TickContext<'a> {
             TickContext::Client(client_tick_context) => {
                 client_tick_context.normal_map_draw_commands.add_command(lighting_layer, draw_layer, normals_command);
             },
-            TickContext::Server(server_tick_context) => unimplemented!(),
+            TickContext::Server(_server_tick_context) => unimplemented!(),
             TickContext::Editor(editor_tick_context) => {
                 editor_tick_context.normal_map_draw_commands.add_command(lighting_layer, draw_layer, normals_command);
             },
@@ -1747,7 +1745,7 @@ impl<'a> TickContext<'a> {
             TickContext::Client(client_tick_context) => {
                 client_tick_context.draw_commands.add_draw_command(layer, draw_command);
             },
-            TickContext::Server(server_tick_context) => unimplemented!(),
+            TickContext::Server(_server_tick_context) => unimplemented!(),
             TickContext::Editor(editor_tick_context) => {
                 editor_tick_context.draw_commands.add_draw_command(layer, draw_command);
             },
@@ -1759,8 +1757,8 @@ impl<'a> TickContext<'a> {
             TickContext::Client(client_tick_context) => {
                 *client_tick_context.start
             },
-            TickContext::Server(server_tick_context) => todo!(),
-            TickContext::Editor(editor_tick_context) => todo!(),
+            TickContext::Server(_server_tick_context) => todo!(),
+            TickContext::Editor(_editor_tick_context) => todo!(),
         }
     }
 
@@ -1778,7 +1776,7 @@ impl<'a> TickContext<'a> {
                     packet
                 );
             },
-            TickContext::Editor(editor) => {
+            TickContext::Editor(_editor) => {
 
             }
         }

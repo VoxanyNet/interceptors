@@ -3,7 +3,7 @@ use macroquad::{color::WHITE, math::{Rect, Vec2}};
 use rapier2d::prelude::{ActiveHooks, ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle};
 use serde::{Deserialize, Serialize};
 
-use crate::{EditorTickContext, TickContext, base_prop::Material, draw_hitbox, drawable::{DrawContext, Drawable}, editor_context_menu::{DataEditorContext, EditorContextMenu, EditorContextMenuData}, rapier_to_macroquad, space::Space};
+use crate::{TickContext, base_prop::Material, draw_hitbox, editor_context_menu::{DataEditorContext, EditorContextMenu, EditorContextMenuData}, rapier_to_macroquad, space::Space};
 
 
 pub struct Clip {

@@ -1,10 +1,9 @@
 use std::{collections::HashMap, process::exit};
 
 use glamx::Pose2;
-use image::codecs::webp;
-use interceptors_lib::{Assets, ClearBackgroundParameters, ClientIO, ClientId, ClientTickContext, DrawCommand, DrawCommands, DrawTextParameters, NormalsCommands, Owner, Prefabs, SetCameraParameters, TickContext, area::Area, base_prop::BaseProp, bullet_trail::BulletTrail, button::Button, dissolved_pixel::DissolvedPixel, dropped_item::DroppedItem, enemy::Enemy, font_loader::FontLoader, get_intersections, material_loader::MaterialLoader, player::{ItemSlot, Player}, screen_shake::ScreenShakeParameters, sound_loader::SoundLoader, texture_loader::ClientTextureLoader, updates::{NetworkPacket, Ping}, world::World};
-use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_released, is_mouse_button_down, is_mouse_button_released, show_mouse}, math::{Rect, Vec2, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, text::draw_text, texture::{DrawTextureParams, RenderTarget, draw_texture_ex, render_target}, time::draw_fps, ui::Drag::No, window::{clear_background, next_frame, screen_height, screen_width}};
-use rapier2d::{geometry::VoxelData, math::Vector, prelude::{ColliderBuilder, SharedShape}};
+use interceptors_lib::{Assets, ClientIO, ClientId, ClientTickContext, DrawCommands, NormalsCommands, Owner, Prefabs, TickContext, area::Area, bullet_trail::BulletTrail, button::Button, dissolved_pixel::DissolvedPixel, dropped_item::DroppedItem, enemy::Enemy, font_loader::FontLoader, get_intersections, material_loader::MaterialLoader, player::{ItemSlot, Player}, screen_shake::ScreenShakeParameters, sound_loader::SoundLoader, texture_loader::ClientTextureLoader, updates::{NetworkPacket, Ping}, world::World};
+use macroquad::{camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_released, is_mouse_button_released, show_mouse}, math::{Rect, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, text::draw_text, texture::{DrawTextureParams, RenderTarget, draw_texture_ex, render_target}, time::draw_fps, window::{clear_background, next_frame, screen_height, screen_width}};
+use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
 
 use crate::{shaders::{CRT_FRAGMENT_SHADER, CRT_VERTEX_SHADER}};
 
@@ -456,7 +455,7 @@ impl Client {
 
 
                 },
-                NetworkPacket::DissolveProp(update) => {
+                NetworkPacket::DissolveProp(_update) => {
 
                     // let area = self.world.areas.iter_mut().find(|area| {area.id == update.area_id}).unwrap();
 
@@ -810,7 +809,7 @@ impl Client {
         self.debug_strings.push(format!("world tick: {:?}", among_us.elapsed()));
         if self.last_network_flush.elapsed().as_millis() >= 33 {
             self.packets_sent += 1;
-            let then = web_time::Instant::now();
+            let _then = web_time::Instant::now();
             self.network_io.flush();
             //log::debug!("{} flushes per second", self.packets_sent as f32/ self.start.elapsed().as_secs_f32());
             //log::debug!("Flush network packets: {:?}", then.elapsed());
@@ -948,7 +947,7 @@ impl Client {
             &mut ctx
         );
 
-        let draw_commands_time = then.elapsed();
+        let _draw_commands_time = then.elapsed();
 
        
 
@@ -962,7 +961,7 @@ impl Client {
             &self.material_loader,
         ).await;
         
-        let render_time = then.elapsed();
+        let _render_time = then.elapsed();
 
         self.normal_map_draw_commands.render(
             &self.textures, 

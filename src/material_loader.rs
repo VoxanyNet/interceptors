@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fmt::Debug, path::{Path, PathBuf}};
+use std::{fmt::Debug, path::{Path, PathBuf}};
 
 use fxhash::FxHashMap;
 use macroquad::prelude::{Material, MaterialParams, ShaderSource, UniformDesc, load_material};

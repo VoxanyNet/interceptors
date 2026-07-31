@@ -1,13 +1,13 @@
 use core::f32;
-use std::{collections::HashMap, f32::consts::PI, mem::{swap, take}, path::PathBuf, str::FromStr, usize};
+use std::{collections::HashMap, f32::consts::PI, mem::take, path::PathBuf, str::FromStr, usize};
 
 use cs_utils::drain_filter;
 use glamx::{Pose2, Vec2, vec2};
-use macroquad::{camera::Camera2D, color::{BLACK, WHITE}, input::{KeyCode, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_released, mouse_position, mouse_wheel}, math::{self}, shapes::draw_rectangle, text::{self, TextParams, draw_text, draw_text_ex}, ui::Drag::No, window::{screen_height, screen_width}};
-use rapier2d::{parry::query::Ray, prelude::{ImpulseJointHandle, QueryFilter, RevoluteJointBuilder, RigidBody, RigidBodyVelocity}};
+use macroquad::{color::{BLACK, WHITE}, input::{KeyCode, is_key_down, is_mouse_button_down, is_mouse_button_released, mouse_wheel}, window::{screen_height, screen_width}};
+use rapier2d::prelude::{ImpulseJointHandle, RevoluteJointBuilder, RigidBody, RigidBodyVelocity};
 use serde::{Deserialize, Serialize};
 
-use crate::{ClientTickContext, DrawCommand, DrawRectangleParameters, DrawTextParameters, Owner, Prefabs, TextureLoader, TickContext, angle_weapon_to_mouse, area::{AreaContext, AreaId}, base_prop::{BaseProp, PropId, PropUpdateOwner}, body_part::BodyPart, bullet_trail::BulletTrail, dissolved_pixel::DissolvedPixel, drawable::{DrawContext, Drawable}, dropped_item::{DroppedItem, RemoveDroppedItemUpdate}, enemy::Enemy, font_loader::FontLoader, get_angle_between_rapier_points, inventory::Inventory, items::{Item, item_save::ItemSave}, mouse_world_pos, rapier_mouse_world_pos, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, tile::Tile, updates::NetworkPacket, uuid_u64, weapons::{bullet_impact_data::BulletImpactData, weapon::weapon::WeaponOwner, weapon_fire_context::WeaponFireContext, weapon_type_save::WeaponTypeSave}};
+use crate::{ClientTickContext, DrawCommand, DrawRectangleParameters, DrawTextParameters, Owner, TextureLoader, TickContext, angle_weapon_to_mouse, area::{AreaContext, AreaId}, base_prop::{PropId, PropUpdateOwner}, body_part::BodyPart, drawable::Drawable, dropped_item::{DroppedItem, RemoveDroppedItemUpdate}, get_angle_between_rapier_points, inventory::Inventory, items::{Item, item_save::ItemSave}, mouse_world_pos, rapier_mouse_world_pos, rapier_to_macroquad, space::Space, tile::Tile, updates::NetworkPacket, uuid_u64, weapons::{bullet_impact_data::BulletImpactData, weapon_type_save::WeaponTypeSave}};
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Copy, Hash, Eq)]
 pub struct PlayerId {
@@ -42,7 +42,7 @@ impl ItemSlot {
         }
     }
 
-    pub fn from_save(save: ItemSlotSave, space: &mut Space, textures: TextureLoader) -> ItemSlot {
+    pub fn from_save(save: ItemSlotSave, _space: &mut Space, _textures: TextureLoader) -> ItemSlot {
 
         ItemSlot {
             quantity: save.quantity,
@@ -282,7 +282,7 @@ impl Player {
 
 
     }
-    pub fn draw_hud(&self, ctx: &mut TickContext) {
+    pub fn draw_hud(&self, _ctx: &mut TickContext) {
 
     }
 
@@ -294,7 +294,7 @@ impl Player {
 
         for (index, item) in self.inventory.items.iter().enumerate() {
 
-            let (slot_color, item_color) = match self.selected_item == index{
+            let (_slot_color, item_color) = match self.selected_item == index{
                 true => {
                     let mut slot_color = BLACK;
                     let mut item_color = WHITE;
@@ -398,7 +398,7 @@ impl Player {
         let player_position = area_context.space.rigid_body_set.get(self.body.body_handle).unwrap().translation();
         let macroquad_player_position = rapier_to_macroquad(player_position);
 
-        let camera_to_screen_ratio = Vec2 {
+        let _camera_to_screen_ratio = Vec2 {
             x: screen_width() / ctx.camera_rect.w,
             y: screen_height() / ctx.camera_rect.h,
         };
@@ -734,8 +734,8 @@ impl Player {
 
     pub fn control_controller(
         &mut self,
-        ctx: &mut ClientTickContext,
-        area_context: &mut AreaContext
+        _ctx: &mut ClientTickContext,
+        _area_context: &mut AreaContext
     ) {
 
         // let body = space.rigid_body_set.get_mut(self.body.body_handle).unwrap();
@@ -797,7 +797,7 @@ impl Player {
 
     pub fn move_left(
         &mut self,
-        ctx: &mut ClientTickContext,
+        _ctx: &mut ClientTickContext,
         area_context: &mut AreaContext
 
     ) {
@@ -822,7 +822,7 @@ impl Player {
 
     pub fn move_right(
         &mut self,
-        ctx: &mut ClientTickContext,
+        _ctx: &mut ClientTickContext,
         area_context: &mut AreaContext
 
     ) {
@@ -1096,7 +1096,7 @@ impl Player {
 
     pub fn jump(
         &mut self,
-        ctx: &mut ClientTickContext,
+        _ctx: &mut ClientTickContext,
         area_context: &mut AreaContext
 
     ) {
@@ -1195,7 +1195,7 @@ impl Player {
             let our_player_translation = our_player_body.translation();
             
             
-            let then = web_time::Instant::now();
+            let _then = web_time::Instant::now();
             let distance = prop_shape.distance_to_point(prop_pose, our_player_translation, true).abs();
           
             //let distance = (prop_body.translation() - our_player_body.translation()).length();
@@ -1368,7 +1368,7 @@ impl Player {
         self.draw_selected_item(ctx, space);
         self.draw_inventory(ctx, space);
 
-        let pos = space.rigid_body_set.get(self.body.body_handle).unwrap().position().translation;
+        let _pos = space.rigid_body_set.get(self.body.body_handle).unwrap().position().translation;
 
        // draw_text(&format!("{:?}", pos), draw_context.camera_rect.x + 40., draw_context.camera_rect.y + 40., 20., WHITE);
  

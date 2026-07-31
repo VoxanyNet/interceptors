@@ -1,8 +1,7 @@
 use downcast_rs::{Downcast, impl_downcast};
 use macroquad::{color::Color, math::Vec2};
-use rapier2d::prelude::ColliderHandle;
 
-use crate::{Prefabs, TickContext, area::AreaContext, drawable::Drawable, items::item_save::ItemSave, player::PlayerContext, space::{self, Space}, texture_loader::ClientTextureLoader, weapons::{Weapon, ItemOwnerContext}};
+use crate::{TickContext, area::AreaContext, items::item_save::ItemSave, player::PlayerContext, space::Space, texture_loader::ClientTextureLoader, weapons::{Weapon, ItemOwnerContext}};
 
 pub mod prop;
 pub mod item_save;

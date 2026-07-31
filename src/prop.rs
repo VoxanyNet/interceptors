@@ -4,7 +4,7 @@ use downcast_rs::{Downcast, impl_downcast};
 use macroquad::math::Rect;
 use rapier2d::prelude::{ColliderHandle, RigidBodyHandle};
 
-use crate::{Owner, TickContext, area::AreaContext, base_prop::{Material, PropId}, drawable::Drawable, prop_save::PropSave, space::Space, texture_loader::ClientTextureLoader, weapons::bullet_impact_data::BulletImpactData};
+use crate::{Owner, TickContext, area::AreaContext, base_prop::{Material, PropId}, prop_save::PropSave, space::Space, texture_loader::ClientTextureLoader, weapons::bullet_impact_data::BulletImpactData};
 
 
 impl_downcast!(Prop);

@@ -1,4 +1,4 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::path::PathBuf;
 
 use async_trait::async_trait;
 use macroquad::{camera::{Camera2D, set_camera}, color::WHITE, math::{Rect, Vec2}, prelude::{Material, MaterialParams, gl_use_default_material, gl_use_material, load_material}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex, render_target}};

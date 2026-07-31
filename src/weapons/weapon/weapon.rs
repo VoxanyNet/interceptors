@@ -2,11 +2,11 @@ use std::path::PathBuf;
 
 use derive_more::From;
 use glamx::Pose2;
-use macroquad::{audio::{PlaySoundParams, play_sound}, color::Color, input::{is_mouse_button_down, is_mouse_button_released}, math::Vec2, models::draw_mesh, rand::RandomRange};
-use rapier2d::{math::Vector, prelude::{ColliderHandle, ImpulseJointHandle, InteractionGroups, RevoluteJointBuilder, RigidBodyBuilder, RigidBodyHandle}};
+use macroquad::{audio::{PlaySoundParams, play_sound}, color::Color, input::{is_mouse_button_down, is_mouse_button_released}, math::Vec2, rand::RandomRange};
+use rapier2d::prelude::{ColliderHandle, ImpulseJointHandle, InteractionGroups, RevoluteJointBuilder, RigidBodyBuilder, RigidBodyHandle};
 use serde::{Deserialize, Serialize};
 
-use crate::{ClientId, ClientTickContext, Owner, SwapIter, TickContext, area::{self, AreaContext, AreaId}, base_prop::StupidDissolvedPixelVelocityUpdate, bullet_trail::{BulletTrail, SpawnBulletTrail}, collider_from_texture_size, draw_preview, draw_texture_onto_physics_body, drawable::{DrawContext, Drawable}, enemy::EnemyId, get_intersections, get_preview_resolution, items::{ConsumedStatus, Item, item_save::ItemSave}, player::{Facing, PlayerContext, PlayerId}, space::Space, texture_loader::ClientTextureLoader, weapons::{Weapon, ItemOwnerContext, bullet_impact_data::BulletImpactData, weapon::weapon_save::WeaponSave, weapon_fire_context::WeaponFireContext, weapon_type::ShooterContext}};
+use crate::{ClientTickContext, TickContext, area::AreaContext, base_prop::StupidDissolvedPixelVelocityUpdate, bullet_trail::{BulletTrail, SpawnBulletTrail}, collider_from_texture_size, draw_preview, draw_texture_onto_physics_body, drawable::{DrawContext, Drawable}, enemy::EnemyId, get_intersections, get_preview_resolution, items::{ConsumedStatus, Item}, player::{Facing, PlayerContext, PlayerId}, space::Space, texture_loader::ClientTextureLoader, weapons::{Weapon, ItemOwnerContext, bullet_impact_data::BulletImpactData, weapon::weapon_save::WeaponSave}};
 
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, From)]
@@ -142,10 +142,10 @@ impl BaseWeapon {
 
     pub fn handle_entity_impacts(
         &mut self, 
-        ctx: &mut TickContext,
-        area_context: &mut AreaContext,
-        player_context: &mut PlayerContext,
-        impacts: Vec<BulletImpactData>,
+        _ctx: &mut TickContext,
+        _area_context: &mut AreaContext,
+        _player_context: &mut PlayerContext,
+        _impacts: Vec<BulletImpactData>,
     ) {
         
     }
@@ -655,7 +655,7 @@ impl Item for BaseWeapon {
         false
     }
 
-    fn save(&self, space: &Space) -> Box<dyn crate::items::item_save::ItemSave> {
+    fn save(&self, _space: &Space) -> Box<dyn crate::items::item_save::ItemSave> {
         Box::new(
             WeaponSave {
                 mass: self.mass,
@@ -686,7 +686,7 @@ impl Item for BaseWeapon {
         &self, 
         ctx: &mut TickContext,
         size: f32,
-        layer: u32,
+        _layer: u32,
         draw_pos: Vec2,
         color: Option<Color>,
         rotation: f32
@@ -738,7 +738,7 @@ impl Item for BaseWeapon {
 
     fn equip(
         &mut self, 
-        ctx: &mut TickContext, 
+        _ctx: &mut TickContext, 
         area_context: &mut AreaContext, 
         player_context: &mut PlayerContext
     ) {
@@ -787,9 +787,9 @@ impl Item for BaseWeapon {
 
     fn unequip(
         &mut self, 
-        ctx: &mut TickContext, 
+        _ctx: &mut TickContext, 
         area_context: &mut AreaContext, 
-        player_context: &mut PlayerContext
+        _player_context: &mut PlayerContext
     ) {
         if self.rigid_body.is_none() {
             panic!()
@@ -811,9 +811,9 @@ impl Item for BaseWeapon {
 
     fn tick(
         &mut self,
-        ctx: &mut TickContext, 
-        area_context: &mut AreaContext, 
-        player_context: &mut PlayerContext
+        _ctx: &mut TickContext, 
+        _area_context: &mut AreaContext, 
+        _player_context: &mut PlayerContext
     ) {
         // this is important!
         // this is where the firing logic will come in
@@ -823,7 +823,7 @@ impl Item for BaseWeapon {
 
 #[async_trait::async_trait]
 impl Drawable for BaseWeapon {
-    async fn draw(&mut self, draw_context: &DrawContext) {
+    async fn draw(&mut self, _draw_context: &DrawContext) {
 
         
 

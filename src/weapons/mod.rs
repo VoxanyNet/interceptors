@@ -1,7 +1,7 @@
 use derive_more::From;
 use rapier2d::prelude::{ColliderHandle, ImpulseJointHandle, RigidBodyHandle};
 
-use crate::{TickContext, area::AreaContext, enemy::EnemyContext, items::Item, player::PlayerContext, space::Space};
+use crate::{TickContext, area::AreaContext, enemy::EnemyContext, player::PlayerContext};
 
 pub mod weapon;
 pub mod shotgun;

@@ -1,4 +1,4 @@
-use crate::{base_prop::{BaseProp, PropId}, clip::Clip, decoration::Decoration, drawable::Drawable, prop::Prop, tile::Tile};
+use crate::{base_prop::PropId, clip::Clip, decoration::Decoration, prop::Prop, tile::Tile};
 
 #[derive(Clone, PartialEq, Copy, Debug)]
 pub enum SelectableObjectId {

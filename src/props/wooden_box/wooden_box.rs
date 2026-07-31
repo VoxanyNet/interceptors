@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{Owner, TickContext, area::AreaContext, base_prop::{self, BaseProp, Material, PropId}, drawable::Drawable, prop::Prop, prop_save::PropSave, space::Space, texture_loader::ClientTextureLoader, weapons::bullet_impact_data::BulletImpactData};
-use async_trait::async_trait;
+use crate::{Owner, TickContext, area::AreaContext, base_prop::{BaseProp, Material, PropId}, drawable::Drawable, prop::Prop, prop_save::PropSave, space::Space, texture_loader::ClientTextureLoader, weapons::bullet_impact_data::BulletImpactData};
 use delegate::delegate;
 use macroquad::math::Rect;
 use rapier2d::prelude::{ColliderHandle, RigidBodyHandle};
