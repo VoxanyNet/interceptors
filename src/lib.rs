@@ -1,12 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
-    f32::consts::PI,
-    fmt::Debug,
-    fs::read_to_string,
-    net::{TcpListener, TcpStream},
-    path::PathBuf,
-    process::exit,
-    str::FromStr,
+    collections::{HashMap, HashSet, VecDeque}, f32::consts::PI, fmt::Debug, fs::read_to_string, net::{TcpListener, TcpStream}, ops::Add, path::PathBuf, process::exit, str::FromStr,
 };
 
 use derive_more::From;
@@ -1273,6 +1266,8 @@ impl DrawCommands {
         let mut flush_duration = web_time::Duration::ZERO;
         let mut flush_count = 0;
 
+        let mut texture_counts: HashMap<PathBuf, u32> = HashMap::new();
+
         for layer in layers {
             let commands = self.commands.get(&layer).unwrap();
 
@@ -1326,6 +1321,17 @@ impl DrawCommands {
                         let then = web_time::Instant::now();
 
                         let texture = textures.get(&params.texture);
+
+                        let count = match texture_counts.get_mut(&params.texture) {
+                            Some(i) => i,
+                            None => {
+                                texture_counts.insert(params.texture.clone(), 0);
+                                texture_counts.get_mut(&params.texture).unwrap()
+                            },
+                        };
+
+                        *count += 1;
+
 
                         draw_texture_ex(
                             texture,
@@ -1424,6 +1430,8 @@ impl DrawCommands {
                         draw_text_count += 1;
                     }
                     DrawCommand::UseMaterial(params) => {
+
+                        
                         let then = web_time::Instant::now();
 
                         gl_use_material(&params.material);
@@ -1455,6 +1463,9 @@ impl DrawCommands {
                 }
             }
         }
+
+        //log::debug!("{:?}", serde_json::to_string_pretty(&texture_counts));
+        //log::debug!("--------");
 
         debug_strings.push(format!(
             "Draw texture direct: {:?}, {}",

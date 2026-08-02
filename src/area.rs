@@ -111,65 +111,32 @@ impl WaveData {
 }
 
 impl Area {
-    pub fn tick(&mut self, ctx: &mut TickContext) {
-        ctx.push_debug_string(format!("Body count: {:?}", self.space.rigid_body_set.len()));
-        let then = web_time::Instant::now();
-        self.space.step(ctx.last_tick_duration());
-        if let TickContext::Client(ctx) = ctx {
-            ctx.debug_strings
-                .push(format!("Space tick: {:?}", then.elapsed()));
-            ctx.debug_strings
-                .push(format!("Prop count: {:?}", self.props.len()));
-            ctx.debug_strings
-                .push(format!("Dissolved pixels: {}", self.dissolved_pixels.len()));
-        }
-
-        if let TickContext::Client(ctx) = ctx {
-            self.start_ambiance(ctx.sounds);
-            self.spawn_player_if_not_in_game(ctx);
-            self.debug_spawn_prop(ctx);
-            self.debug_spawn_enemy(ctx);
-
-            if is_key_released(KeyCode::C) {
-                let mos_pos = rapier_mouse_world_pos(ctx.camera_rect);
-                let pixel_pos = Pose2::new(mos_pos, 0.);
-
-                self.dissolved_pixels.push(DissolvedPixel::new(
-                    pixel_pos,
-                    &mut self.space,
-                    WHITE,
-                    10.,
-                    Some(10.),
-                    None,
-                ));
-            }
+    fn client_tick(&mut self, ctx: &mut TickContext) {
+        let TickContext::Client(ctx) = ctx else {
+            return;
         };
 
-        self.handle_bullet_impacts(ctx);
+        self.start_ambiance(ctx.sounds);
+        self.spawn_player_if_not_in_game(ctx);
+        self.debug_spawn_prop(ctx);
+        self.debug_spawn_enemy(ctx);
+        self.tick_computer(ctx);
+    }
 
-        let then = web_time::Instant::now();
+    pub fn tick(&mut self, ctx: &mut TickContext) {
+        self.space.step(ctx.last_tick_duration());
+        self.client_tick(ctx);
+        self.handle_bullet_impacts(ctx);
         self.tick_entities(ctx);
-        ctx.push_debug_string(format!("Tick entities: {:?}", then.elapsed()));
         self.despawn_entities(ctx);
     }
 
     pub fn tick_entities(&mut self, ctx: &mut TickContext) {
         self.tick_enemies(ctx);
-        let then = web_time::Instant::now();
         self.tick_props(ctx);
-        ctx.push_debug_string(format!("Tick props: {:?}", then.elapsed()));
         self.tick_dissolved_pixels();
         self.tick_bullet_trails(ctx);
-        let then = web_time::Instant::now();
         self.tick_players(ctx);
-        ctx.push_debug_string(format!("Tick players: {:?}", then.elapsed()));
-
-        // might want to make this server + client side eventually
-        if let TickContext::Client(client_ctx) = ctx {
-            let then = web_time::Instant::now();
-            self.tick_computer(client_ctx);
-            ctx.push_debug_string(format!("Tick computer: {:?}", then.elapsed()));
-        }
     }
 
     pub fn draw(&mut self, ctx: &mut TickContext) {
@@ -181,9 +148,9 @@ impl Area {
             prop.draw(ctx, &mut self.space);
         }
 
-        for background in &mut self.backgrounds {
-            background.draw(ctx);
-        }
+        // for background in &mut self.backgrounds {
+        //     background.draw(ctx);
+        // }
 
         for dropped_item in &self.dropped_items {
             dropped_item.draw(ctx, &mut self.space);
@@ -208,18 +175,6 @@ impl Area {
         for dissolved_pixel in &self.dissolved_pixels {
             dissolved_pixel.draw(ctx, &self.space);
         }
-
-        //self.computer.draw()
-
-        // backgrounds are handled seperately because they are always drawn below everything and dont have a layer
-
-        // let material = draw_context.materials.get("materials/stars");
-        // material.set_uniform("Time", get_time() as f32);
-        // material.set_uniform("Resolution", vec2(500., 500.));
-
-        // gl_use_material(material);
-        // draw_rectangle(0., 0., 5000., 5000., WHITE);
-        // gl_use_default_material();
     }
 
     pub fn draw_hud(&self, ctx: &mut TickContext) {
@@ -229,16 +184,9 @@ impl Area {
     }
 
     pub fn tick_enemies(&mut self, ctx: &mut TickContext) {
-        //let mut wasted_time = Duration::ZERO;
-
-        //let enemies_vec_ptr = &mut self.enemies as *mut Vec<Enemy>;
-
-        //let then = Instant::now();
         let mut enemy_iter = SwapIter::new(&mut self.enemies);
-        //wasted_time += then.elapsed();
 
         while enemy_iter.not_done() {
-            // let then = Instant::now();
             let (enemies, mut enemy) = enemy_iter.next();
 
             let mut area_context = AreaContext {
@@ -873,27 +821,30 @@ impl Area {
         }
     }
 
-    pub fn handle_bullet_impacts(&mut self, ctx: &mut TickContext) {
-        // i'm doing this because i'm lazy but it shouldnt have any effects
-        // basically i can't borrow bullet impact queue for the context while iterating over it
-        // could use a swapiter but i dont feel like it
-        // this gets the job done and callbacks can still add bullet impacts
-        // i like writing comments because rust analyzer cant yell at me here
-        let bullet_impact_queue = self.bullet_impact_queue.clone();
-        self.bullet_impact_queue.clear();
-
-        // PLAYERS
+    fn handle_player_bullet_impacts(
+        &mut self,
+        ctx: &mut TickContext,
+        bullet_impact_queue: &Vec<BulletImpactData>,
+    ) {
         for player in &mut self.players {
             let body_collider = player.body.collider_handle;
             let head_collider = player.head.collider_handle;
 
-            for impact in self.bullet_impact_queue.iter().filter(|intersection| {
+            for impact in bullet_impact_queue.iter().filter(|intersection| {
                 intersection.impacted_collider == body_collider
                     || intersection.impacted_collider == head_collider
             }) {
                 player.handle_bullet_impact(&self.space, impact.clone());
             }
         }
+    }
+
+    fn handle_enemy_bullet_impacts(
+        &mut self,
+        ctx: &mut TickContext,
+        bullet_impact_queue: &Vec<BulletImpactData>,
+    ) {
+        // TODO: need to restore the enemy right?
 
         let mut enemy_iter = SwapIter::new(&mut self.enemies);
 
@@ -939,7 +890,13 @@ impl Area {
                 break;
             }
         }
+    }
 
+    fn handle_prop_bullet_impacts(
+        &mut self,
+        ctx: &mut TickContext,
+        bullet_impact_queue: &Vec<BulletImpactData>,
+    ) {
         let mut prop_iter = SwapIter::new(&mut self.props);
 
         while prop_iter.not_done() {
@@ -982,6 +939,19 @@ impl Area {
 
             prop_iter.restore(prop);
         }
+    }
+    pub fn handle_bullet_impacts(&mut self, ctx: &mut TickContext) {
+        // i'm doing this because i'm lazy but it shouldnt have any effects
+        // basically i can't borrow bullet impact queue for the context while iterating over it
+        // could use a swapiter but i dont feel like it
+        // this gets the job done and callbacks can still add bullet impacts
+        // i like writing comments because rust analyzer cant yell at me here
+        let bullet_impact_queue = self.bullet_impact_queue.clone();
+        self.bullet_impact_queue.clear();
+
+        self.handle_player_bullet_impacts(ctx, &bullet_impact_queue);
+        self.handle_enemy_bullet_impacts(ctx, &bullet_impact_queue);
+        self.handle_prop_bullet_impacts(ctx, &bullet_impact_queue);
     }
 
     pub fn find_prop_mut(&mut self, id: PropId) -> Option<&mut Box<dyn Prop>> {

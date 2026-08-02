@@ -21,16 +21,19 @@ use crate::{
     uuid_u64,
     weapons::bullet_impact_data::BulletImpactData,
 };
-use glamx::{IVec2, Pose2, vec2};
+use glamx::{IVec2, Pose2, Rot2, vec2};
 use image::{GenericImageView, Pixel};
 use macroquad::{
     color::{BLACK, Color, WHITE},
     math::{Rect, Vec2},
     texture::{DrawTextureParams, RenderTarget, Texture2D, render_target},
 };
-use rapier2d::prelude::{
-    ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType,
-    RigidBodyVelocity, SharedShape, VoxelData,
+use rapier2d::{
+    prelude::{
+        ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType,
+        RigidBodyVelocity, SharedShape, VoxelData,
+    },
+    utils::RotationOps,
 };
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIter};
@@ -135,139 +138,20 @@ impl Prop for BaseProp {
             return;
         }
 
-        if self.destruction_material_handle.is_none() {
-            self.destruction_material_handle =
-                Some(ExclusiveMaterialHandle::new("materials/destruction"))
-        }
-
-        // this is majorly stupid
-        let (texture, material) = if let TickContext::Client(client_ctx) = ctx {
-            let texture = client_ctx.textures.get(&self.sprite_path);
-            //let material = client_ctx.material_loader.get_exclusive(self.destruction_material_handle.as_ref().unwrap());
-            let material = client_ctx.material_loader.get(&"materials/destruction");
-            (texture, material)
-        } else if let TickContext::Editor(editor_ctx) = ctx {
-            let texture = editor_ctx.textures.get(&self.sprite_path);
-            //let material = editor_ctx.material_loader.get_exclusive(self.destruction_material_handle.as_ref().unwrap());
-            let material = editor_ctx.material_loader.get(&"materials/destruction");
-            (texture, material)
-        } else {
-            todo!()
-        };
-
-        self.draw_mask(ctx, texture);
-
-        if let Some(mask) = self.mask.as_ref() {
-            ctx.add_draw_command(
-                self.layer,
-                DrawCommand::SetMaterialTexture(SetMaterialTextureParameters {
-                    material: material.clone(),
-                    texture_name: "Mask".to_string(),
-                    texture: mask.texture.clone(),
-                }),
-            );
-        }
-
+        let texture = ctx.client_textures().get(&self.sprite_path);
         let body = space.rigid_body_set.get(self.rigid_body_handle).unwrap();
-        let _collider = space.collider_set.get(self.collider_handle).unwrap();
         let macroquad_pos = rapier_to_macroquad(body.translation());
         let size = Vec2::new(texture.width() * self.scale, texture.height() * self.scale);
         let pivot = Vec2::new(size.x, size.y);
-        let color = WHITE;
-        if let Some(_lifespan) = self.lifespan {
-            // if (lifespan - self.spawned.elapsed()).as_secs() <= 5 {
+        let rotation = body.rotation().angle() * -1.;
 
-            //     //color.a = (lifespan.as_secs_f32() - self.spawned.elapsed().as_secs_f32()) / 5.
-            // }
-        }
-
-        // only need to use material if there is a material
-        if let Some(_) = self.mask.as_ref() {
-            ctx.add_draw_command(
-                self.layer,
-                DrawCommand::UseMaterial(UseMaterialParameters {
-                    material: material.clone(),
-                }),
-            );
-        }
-
-        //draw_rectangle(0., 0., 100., 100., BLACK);
-
-        ctx.add_draw_command(
-            self.layer,
-            DrawCommand::DrawTexture(DrawTextureParameters {
-                texture: self.sprite_path.clone(),
-                position: Vec2 {
-                    x: macroquad_pos.x,
-                    y: macroquad_pos.y - pivot.y,
-                },
-                color,
-                params: DrawTextureParams {
-                    dest_size: Some(size),
-                    rotation: body.rotation().angle() * -1.,
-                    pivot: Some(macroquad_pos),
-                    ..Default::default()
-                },
-            }),
-        );
-
-        if let Some(mask) = &self.mask {
-            // this material combines the destruction and rotate normal materials into one
-            // we need to use it because:
-            // 1. we cant use multiple materials at once
-            // 2. we need the normal map to also be missing the pieces that the diffuse is
-            let material = ctx
-                .material_loader()
-                .get("materials/rotate_normals_destruction");
-            ctx.add_normal_map_draw_command(
-                0,
-                0,
-                UseMaterialParameters {
-                    material: material.clone(),
-                }
-                .into(),
-            );
-
-            ctx.add_normal_map_draw_command(
-                0,
-                0,
-                SetMaterialTextureParameters {
-                    material,
-                    texture_name: "Mask".to_string(),
-                    texture: mask.texture.clone(),
-                }
-                .into(),
-            );
-        }
-
-        ctx.add_normal_map_draw_command(
-            0,
-            0,
-            DrawNormalParameters {
-                texture: "assets/box2_normal.png".into(),
-                position: Vec2 {
-                    x: macroquad_pos.x,
-                    y: macroquad_pos.y - pivot.y,
-                },
-                params: DrawTextureParams {
-                    dest_size: Some(size),
-                    rotation: body.rotation().angle() * -1.,
-                    pivot: Some(macroquad_pos),
-                    ..Default::default()
-                },
-            }
-            .into(),
-        );
-
-        if let Some(_) = self.mask.as_ref() {
-            ctx.add_normal_map_draw_command(0, 0, NormalsCommand::UseDefaultMaterial);
-            ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
-
-            ctx.add_normal_map_draw_command(0, 0, NormalsCommand::Flush);
-        }
-
-        let mut color = WHITE;
-        color.a = 0.5;
+        self.draw_mask(ctx);
+        self.use_destruction_material(ctx);
+        self.draw_prop_diffuse_texture(ctx, macroquad_pos, size, pivot, rotation);
+        self.use_normals_destruction_rotate_material(ctx);
+        self.draw_normals(ctx, macroquad_pos, size, pivot, rotation);
+        self.reset_normals_material(ctx);
+        self.reset_diffuse_draw_material(ctx);
     }
 
     fn set_name(&mut self, name: &str) {
@@ -660,19 +544,55 @@ impl BaseProp {
             .any(|voxel| !voxel.state.is_empty())
     }
 
-    pub fn inner_handle_bullet_impact(
-        &mut self,
-        ctx: &mut TickContext,
-        area_context: &mut AreaContext,
-        impact: &BulletImpactData,
-    ) {
-        // OPTIMIZATION IDEA
-        // dont recreate the shape twice. i dont wanna type the rest out but you'll figure it out
+    fn become_owner(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext) {
+        // BECOME the owner if arent the owner!!!!!!!!!!!!! RARGHHHHHH
+        if let Some(owner) = self.owner
+            && ctx.id() != owner
+        {
+            self.force_owner_update_with_networking(ctx.id(), area_context, ctx);
+        }
+    }
 
-        if self.despawn {
+    fn spawn_debris_pixels(
+        &mut self, 
+        impacted_voxels: &Vec<ImpactedVoxel>, 
+        area_context: &mut AreaContext,
+        rotation: Rot2,
+        vels: RigidBodyVelocity<f32>
+    ) {
+        for voxel in impacted_voxels {
+            area_context.dissolved_pixels.push(DissolvedPixel::new(
+                Pose2::new(voxel.world_pos, rotation.angle()),
+                area_context.space,
+                WHITE,
+                8.,
+                Some(10.),
+                Some(vels),
+            ));
+        }  
+    }
+
+    fn despawn_if_no_voxels(&mut self, area_context: &mut AreaContext, ctx: &mut TickContext) {
+        // maybe we should check this earlier
+        if self.check_if_no_voxels(area_context.space) == true {
+            self.mark_despawn();
+
+            ctx.send_network_packet(
+                RemovePropUpdate {
+                    prop_id: self.id,
+                    area_id: *area_context.id,
+                }
+                .into(),
+            );
             return;
         }
+    }
 
+    fn update_prop_voxels_from_impacted_voxels(&mut self) {
+        
+    }
+
+    fn knockback_from_bullet(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext, impact: &BulletImpactData) {
         let rigid_body = area_context
             .space
             .rigid_body_set
@@ -686,17 +606,30 @@ impl BaseProp {
             ),
             true,
         );
+    }
 
+    pub fn inner_handle_bullet_impact(
+        &mut self,
+        ctx: &mut TickContext,
+        area_context: &mut AreaContext,
+        impact: &BulletImpactData,
+    ) {
+        // OPTIMIZATION IDEA
+        // dont recreate the shape twice. i dont wanna type the rest out but you'll figure it out
+        if self.despawn {
+            return;
+        }
+        self.knockback_from_bullet(ctx, area_context, impact);
+        self.become_owner(ctx, area_context);
+
+        let rigid_body = area_context
+            .space
+            .rigid_body_set
+            .get_mut(self.rigid_body_handle)
+            .unwrap();
         let rotation = rigid_body.rotation().clone();
         let vels = rigid_body.vels().clone();
-
-        // BECOME the owner if arent the owner!!!!!!!!!!!!! RARGHHHHHH
-        if let Some(owner) = self.owner
-            && ctx.id() != owner
-        {
-            self.force_owner_update_with_networking(ctx.id(), area_context, ctx);
-        }
-
+        
         let impacted_voxels = self.get_impacted_voxels(area_context.space, impact);
 
         // this will probably never be zero
@@ -732,30 +665,9 @@ impl BaseProp {
             .set_shape(SharedShape::voxels(glamx::vec2(8., 8.), &new_voxels));
 
         // spawn pixel physics objects
-        for voxel in &impacted_voxels {
-            area_context.dissolved_pixels.push(DissolvedPixel::new(
-                Pose2::new(voxel.world_pos, rotation.angle()),
-                area_context.space,
-                WHITE,
-                8.,
-                Some(10.),
-                Some(vels),
-            ));
-        }
+        self.spawn_debris_pixels(&impacted_voxels, area_context, rotation, vels);
 
-        // COPY THIS ABOVE??
-        if self.check_if_no_voxels(area_context.space) == true {
-            self.mark_despawn();
-
-            ctx.send_network_packet(
-                RemovePropUpdate {
-                    prop_id: self.id,
-                    area_id: *area_context.id,
-                }
-                .into(),
-            );
-            return;
-        }
+        self.despawn_if_no_voxels(area_context, ctx);
 
         if let Some(break_apart_new_voxels) = self.break_apart(
             *area_context.id,
@@ -1166,10 +1078,12 @@ impl BaseProp {
         Box::new(save)
     }
 
-    fn draw_mask(&mut self, ctx: &mut TickContext, texture: &Texture2D) {
+    fn draw_mask(&mut self, ctx: &mut TickContext) {
         if self.voxels_modified == false {
             return;
         }
+
+        let texture = ctx.client_textures().get(&self.sprite_path).clone();
 
         if self.mask.is_none() {
             let mask = render_target(texture.width() as u32, texture.height() as u32);
@@ -1281,6 +1195,129 @@ impl BaseProp {
 
                 (voxel, glamx::Vec2::new(world_x, world_y))
             })
+    }
+
+    fn reset_diffuse_draw_material(&self, ctx: &mut TickContext) {
+        if let Some(_) = self.mask.as_ref() {
+            ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
+            // no need to flush here because we do it earlier
+        }
+    }
+
+    fn reset_normals_material(&self, ctx: &mut TickContext) {
+        if let Some(_) = self.mask.as_ref() {
+            ctx.add_normal_map_draw_command(0, 0, NormalsCommand::UseDefaultMaterial);
+            // need to flush so that the texture binds correctly
+            ctx.add_normal_map_draw_command(0, 0, NormalsCommand::Flush);
+        }
+    }
+
+    fn draw_normals(
+        &self,
+        ctx: &mut TickContext,
+        draw_pos: Vec2,
+        draw_size: Vec2,
+        pivot: Vec2,
+        rotation: f32,
+    ) {
+        ctx.add_normal_map_draw_command(
+            0,
+            0,
+            DrawNormalParameters {
+                texture: "assets/box2_normal.png".into(),
+                position: Vec2 {
+                    x: draw_pos.x,
+                    y: draw_pos.y - pivot.y,
+                },
+                params: DrawTextureParams {
+                    dest_size: Some(draw_size),
+                    rotation: rotation,
+                    pivot: Some(draw_pos),
+                    ..Default::default()
+                },
+            }
+            .into(),
+        );
+    }
+
+    fn use_normals_destruction_rotate_material(&self, ctx: &mut TickContext) {
+        if let Some(mask) = &self.mask {
+            // this material combines the destruction and rotate normal materials into one
+            // we need to use it because:
+            // 1. we cant use multiple materials at once
+            // 2. we need the normal map to also be missing the pieces that the diffuse is
+            let material = ctx
+                .material_loader()
+                .get("materials/rotate_normals_destruction");
+            ctx.add_normal_map_draw_command(
+                0,
+                0,
+                UseMaterialParameters {
+                    material: material.clone(),
+                }
+                .into(),
+            );
+
+            ctx.add_normal_map_draw_command(
+                0,
+                0,
+                SetMaterialTextureParameters {
+                    material,
+                    texture_name: "Mask".to_string(),
+                    texture: mask.texture.clone(),
+                }
+                .into(),
+            );
+        }
+    }
+
+    fn draw_prop_diffuse_texture(
+        &self,
+        ctx: &mut TickContext,
+        draw_pos: Vec2,
+        draw_size: Vec2,
+        pivot: Vec2,
+        rotation: f32,
+    ) {
+        ctx.add_draw_command(
+            self.layer,
+            DrawCommand::DrawTexture(DrawTextureParameters {
+                texture: self.sprite_path.clone(),
+                position: Vec2 {
+                    x: draw_pos.x,
+                    y: draw_pos.y - pivot.y,
+                },
+                color: WHITE,
+                params: DrawTextureParams {
+                    dest_size: Some(draw_size),
+                    rotation: rotation,
+                    pivot: Some(draw_pos),
+                    ..Default::default()
+                },
+            }),
+        );
+    }
+
+    fn use_destruction_material(&mut self, ctx: &mut TickContext) {
+        if let Some(mask) = self.mask.as_ref() {
+            let material = ctx.material_loader().get(&"materials/destruction");
+
+            ctx.add_draw_command(
+                self.layer,
+                DrawCommand::SetMaterialTexture(SetMaterialTextureParameters {
+                    material: material.clone(),
+                    texture_name: "Mask".to_string(),
+                    texture: mask.texture.clone(),
+                }),
+            );
+
+            ctx.add_draw_command(
+                self.layer,
+                DrawCommand::UseMaterial(UseMaterialParameters {
+                    material: material.clone(),
+                }),
+            );
+        }
     }
 }
 

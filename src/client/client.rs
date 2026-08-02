@@ -214,22 +214,14 @@ impl Client {
     pub async fn run(&mut self) {
         loop {
             self.tick();
-
-            let then = web_time::Instant::now();
-            let packets = self.network_io.receive_packets();
-            self.debug_strings
-                .push(format!("Receive packets: {:?}", then.elapsed()));
-
-            let then = web_time::Instant::now();
-            self.handle_packets(packets);
-            self.debug_strings
-                .push(format!("Handle packets: {:?}", then.elapsed()));
-
-            let then = web_time::Instant::now();
+            self.receive_and_handle_packets();
             self.draw().await;
-            self.debug_strings
-                .push(format!("Client draw: {:?}", then.elapsed()));
         }
+    }
+
+    pub fn receive_and_handle_packets(&mut self) {
+        let packets = self.network_io.receive_packets();
+        self.handle_packets(packets);
     }
 
     pub fn measure_latency(&mut self) {
@@ -885,53 +877,40 @@ impl Client {
         self.camera_rect.h = screen_height();
     }
 
-    pub fn phone(&mut self) {
-        // if is_key_released(KeyCode::L) {
-        //     self.phone.toggle();
-        // }
+    fn update_world_render_target(&mut self) {
+        let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
+        self.render_target = new_render_target.clone();
+        self.camera.render_target = Some(new_render_target);
+    }
+
+    fn update_normals_render_targets(&mut self) {
+        // might want to optimize the whole cloning thing
+        for lighting_layer in self
+            .normals_render_targets
+            .keys()
+            .cloned()
+            .collect::<Vec<u32>>()
+        {
+            let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
+
+            let old = self
+                .normals_render_targets
+                .insert(lighting_layer, new_render_target);
+
+            // TODO: Make sure this render target is actually cleaned up
+            if old.is_some() {
+                log::debug!(
+                    "Updating lighting layer {} to new resolution!",
+                    lighting_layer
+                );
+            }
+        }
     }
 
     fn update_render_targets_to_match_screen_resolution(&mut self) {
         if self.resolution_changed {
-            // log::debug!("Updating world render target");
-
-            // let ratio = screen_width() / screen_height();
-
-            // let width = 300. * ratio;
-
-            let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
-
-            // log::debug!("{}, {}", new_render_target.texture.width(), new_render_target.texture.height());
-
-            new_render_target
-                .texture
-                .set_filter(macroquad::texture::FilterMode::Nearest);
-            self.render_target = new_render_target.clone();
-
-            self.camera.render_target = Some(new_render_target);
-
-            // might want to optimize the whole cloning thing
-            for lighting_layer in self
-                .normals_render_targets
-                .keys()
-                .cloned()
-                .collect::<Vec<u32>>()
-            {
-                let new_render_target =
-                    render_target(screen_width() as u32, screen_height() as u32);
-
-                let old = self
-                    .normals_render_targets
-                    .insert(lighting_layer, new_render_target);
-
-                // TODO: Make sure this render target is actually cleaned up
-                if old.is_some() {
-                    log::debug!(
-                        "Updating lighting layer {} to new resolution!",
-                        lighting_layer
-                    );
-                }
-            }
+            self.update_world_render_target();
+            self.update_normals_render_targets();
         }
     }
 
@@ -949,18 +928,7 @@ impl Client {
 
     pub fn tick(&mut self) {
         self.check_for_resolution_change();
-
         self.update_render_targets_to_match_screen_resolution();
-
-        if is_mouse_button_released(macroquad::input::MouseButton::Left) {
-            println!("Left Mouse button released");
-        }
-
-        if is_mouse_button_released(macroquad::input::MouseButton::Right) {
-            println!("Right mouse button released");
-        }
-
-        self.phone();
         self.measure_latency();
         self.ping();
 
@@ -982,30 +950,23 @@ impl Client {
             debug_strings: &mut self.debug_strings,
         };
 
-        // if !self.spawned {
-        //     self.world.areas[0].spawn_player(&mut ctx);
+        self.world.tick(&mut TickContext::Client(ctx));
 
-        //     self.spawned = true;
-        // }
+        self.flush_network_io();
+        self.update_last_tick_duration();
+    }
 
-        let among_us = web_time::Instant::now();
-
-        self.world
-            .tick(&mut interceptors_lib::TickContext::Client(ctx));
-
-        self.debug_strings
-            .push(format!("world tick: {:?}", among_us.elapsed()));
-        if self.last_network_flush.elapsed().as_millis() >= 33 {
-            self.packets_sent += 1;
-            let _then = web_time::Instant::now();
-            self.network_io.flush();
-            //log::debug!("{} flushes per second", self.packets_sent as f32/ self.start.elapsed().as_secs_f32());
-            //log::debug!("Flush network packets: {:?}", then.elapsed());
-            self.last_network_flush = web_time::Instant::now();
-        }
-
+    fn update_last_tick_duration(&mut self) {
         self.last_tick_duration = self.last_tick.elapsed();
         self.last_tick = web_time::Instant::now();
+    }
+
+    fn flush_network_io(&mut self) {
+        if self.last_network_flush.elapsed().as_millis() >= 33 {
+            self.network_io.flush();
+            self.packets_sent += 1;
+            self.last_network_flush = web_time::Instant::now();
+        }
     }
 
     pub fn calculate_shaken_camera_rect(&self) -> Rect {
@@ -1145,23 +1106,23 @@ impl Client {
         //gl_use_material(&self.material);
 
         let then = web_time::Instant::now();
-        // draw_texture_ex(&self.render_target.texture, 0.0, 0., WHITE, DrawTextureParams {
-        //     dest_size: Some(vec2(screen_width(), screen_height())),
-        //     ..Default::default()
-        // });
+        draw_texture_ex(&self.render_target.texture, 0.0, 0., WHITE, DrawTextureParams {
+            dest_size: Some(vec2(screen_width(), screen_height())),
+            ..Default::default()
+        });
 
-        if let Some(e) = self.normals_render_targets.get(&0) {
-            draw_texture_ex(
-                &e.texture,
-                0.,
-                0.,
-                WHITE,
-                DrawTextureParams {
-                    dest_size: Some(vec2(screen_width(), screen_height())),
-                    ..Default::default()
-                },
-            );
-        }
+        // if let Some(e) = self.normals_render_targets.get(&0) {
+        //     draw_texture_ex(
+        //         &e.texture,
+        //         0.,
+        //         0.,
+        //         WHITE,
+        //         DrawTextureParams {
+        //             dest_size: Some(vec2(screen_width(), screen_height())),
+        //             ..Default::default()
+        //         },
+        //     );
+        // }
 
         self.debug_strings
             .push(format!("Drawing texture thing: {:?}", then.elapsed()));
