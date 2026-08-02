@@ -215,7 +215,11 @@ impl Client {
         loop {
             self.tick();
             self.receive_and_handle_packets();
+
+            let then = web_time::Instant::now();
             self.draw().await;
+            self.debug_strings.push(format!("Total draw time: {:?}", then.elapsed()));
+
         }
     }
 
