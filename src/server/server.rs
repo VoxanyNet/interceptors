@@ -2,7 +2,7 @@ use std::{fs::read_to_string, process::exit};
 
 use glamx::Pose2;
 use interceptors_lib::{
-    ClientId, Owner, Prefabs, ServerAssets, ServerIO, ServerTickContext, TickContext,
+    ClientId, Config, Owner, Prefabs, ServerAssets, ServerIO, ServerTickContext, TickContext,
     area::{Area, AreaSave},
     base_prop::PropUpdateOwner,
     bullet_trail::BulletTrail,
@@ -27,6 +27,7 @@ pub struct Server {
     total_bits_sent: usize,
     previous_tick_connected_clients: Vec<ClientId>,
     assets: ServerAssets,
+    config: Config,
 }
 
 impl Server {
@@ -48,6 +49,7 @@ impl Server {
         world.areas.push(forest);
 
         Self {
+            config: Config::default(),
             last_tick: web_time::Instant::now(),
             last_tick_duration: web_time::Duration::from_micros(1),
             network_io: ServerIO::new(),
@@ -245,6 +247,10 @@ impl Server {
                         .set_shape(SharedShape::voxels(glamx::vec2(8., 8.), &update.new_voxels));
 
                     for removed_voxel in removed_voxels_positions {
+                        if area.dissolved_pixels.len() >= self.config.max_dissolved_pixels {
+                            break;
+                        }
+
                         area.dissolved_pixels.push(DissolvedPixel::new(
                             Pose2::new(removed_voxel, body_rotation.angle()),
                             &mut area.space,
@@ -873,6 +879,7 @@ impl Server {
         let _megabits = self.total_bits_sent as f32 / 1000000 as f32;
 
         let ctx = ServerTickContext {
+            config: &mut self.config,
             network_io: &mut self.network_io,
             last_tick_duration: self.last_tick_duration,
         };

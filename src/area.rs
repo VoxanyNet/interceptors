@@ -2,7 +2,8 @@ use std::{collections::HashMap, path::PathBuf, str::FromStr};
 
 use glamx::{Pose2, Vec2, vec2};
 use macroquad::{
-    color::WHITE, input::{KeyCode, is_key_down, is_key_released},
+    color::WHITE,
+    input::{KeyCode, is_key_down, is_key_released},
 };
 use noise::{NoiseFn, Perlin};
 use serde::{Deserialize, Serialize};
@@ -123,7 +124,9 @@ impl Area {
     }
 
     pub fn tick(&mut self, ctx: &mut TickContext) {
+        let then = web_time::Instant::now();
         self.space.step(ctx.last_tick_duration());
+        ctx.push_debug_string(format!("Space step: {:?}", then.elapsed()));
         self.client_tick(ctx);
         self.handle_bullet_impacts(ctx);
         self.tick_entities(ctx);

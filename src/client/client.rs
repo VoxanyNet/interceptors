@@ -2,8 +2,8 @@ use std::{collections::HashMap, process::exit};
 
 use glamx::Pose2;
 use interceptors_lib::{
-    Assets, ClientIO, ClientId, ClientTickContext, DrawCommands, NormalsCommands, Owner, Prefabs,
-    TickContext,
+    Assets, ClientIO, ClientId, ClientTickContext, Config, DrawCommands, NormalsCommands, Owner,
+    Prefabs, TickContext,
     area::Area,
     bullet_trail::BulletTrail,
     button::Button,
@@ -21,21 +21,16 @@ use interceptors_lib::{
     world::World,
 };
 use macroquad::{
-    camera::{Camera2D, set_camera, set_default_camera},
-    color::{BLACK, WHITE},
-    input::{KeyCode, is_key_released, is_mouse_button_released, show_mouse},
-    math::{Rect, vec2},
-    prelude::{Material, ShaderSource, gl_use_default_material, load_material},
-    text::draw_text,
-    texture::{DrawTextureParams, RenderTarget, draw_texture_ex, render_target},
-    time::draw_fps,
-    window::{clear_background, next_frame, screen_height, screen_width},
+    camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_released, is_mouse_button_released, show_mouse}, math::{Rect, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, telemetry::{self, DrawCallTelemetry, capture_frame, resume_gl_capture}, text::draw_text, texture::{
+        DrawTextureParams, RenderTarget, build_textures_atlas, draw_texture_ex, render_target,
+    }, time::draw_fps, window::{clear_background, get_internal_gl, next_frame, screen_height, screen_width},
 };
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
 
 use crate::shaders::{CRT_FRAGMENT_SHADER, CRT_VERTEX_SHADER};
 
 pub struct Client {
+    graphics_config: Config,
     packets_sent: i32,
     last_network_flush: web_time::Instant,
     network_io: ClientIO,
@@ -177,6 +172,7 @@ impl Client {
         log::debug!("Connected to server!");
         log::debug!("Among us in real life");
         Self {
+            graphics_config: Config::default(),
             normal_map_draw_commands: NormalsCommands::new(),
             debug_strings: Vec::new(),
             draw_commands: DrawCommands::new(),
@@ -212,7 +208,19 @@ impl Client {
 
 impl Client {
     pub async fn run(&mut self) {
+        macroquad::telemetry::enable();
+
+        log::debug!("{:?}", telemetry::gpu_queries());
+
+        
+        //unsafe{get_internal_gl().quad_gl.}
         loop {
+            
+            //let e = macroquad::telemetry::textures_count();
+          
+            if is_key_released(KeyCode::T) {
+                build_textures_atlas();
+            }
             self.tick();
             self.receive_and_handle_packets();
 
@@ -343,6 +351,11 @@ impl Client {
                         .set_shape(SharedShape::voxels(glamx::vec2(8., 8.), &update.new_voxels));
 
                     for removed_voxel in removed_voxels_positions {
+                        if area.dissolved_pixels.len() >= self.graphics_config.max_dissolved_pixels
+                        {
+                            break;
+                        }
+
                         area.dissolved_pixels.push(DissolvedPixel::new(
                             Pose2::new(removed_voxel, body_rotation.angle()),
                             &mut area.space,
@@ -952,6 +965,7 @@ impl Client {
             camera: &self.camera,
             fonts: &self.fonts,
             debug_strings: &mut self.debug_strings,
+            graphics_config: &mut self.graphics_config,
         };
 
         self.world.tick(&mut TickContext::Client(ctx));
@@ -1068,6 +1082,7 @@ impl Client {
             textures: &mut self.textures,
             camera: &mut self.camera,
             fonts: &self.fonts,
+            graphics_config: &mut self.graphics_config,
         })
         .into();
 
@@ -1161,6 +1176,7 @@ impl Client {
             textures: &mut self.textures,
             camera: &mut self.camera,
             fonts: &self.fonts,
+            graphics_config: &mut self.graphics_config,
         })
         .into();
         let then = web_time::Instant::now();
@@ -1194,7 +1210,17 @@ impl Client {
         // draw_text(&format!("Last tick time: {:?}", self.last_tick_duration), 0., 160., 20., WHITE);
 
         let then = web_time::Instant::now();
+
+        if is_key_released(KeyCode::H) {
+            capture_frame();
+            
+            let e = macroquad::telemetry::drawcalls().len();
+            log::debug!("{}", e);
+        }
+        
+
         next_frame().await;
+
         self.debug_strings
             .push(format!("next_frame: {:?}", then.elapsed()));
     }

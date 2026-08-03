@@ -1,7 +1,26 @@
 use std::{collections::HashSet, fs::read_to_string, path::PathBuf};
 
 use crate::{
-    ClearBackgroundParameters, ClientTickContext, DrawCommand::{self, Flush, ResetToDefaultCamera}, DrawNormalParameters, DrawRectangleParameters, DrawTextureDirectParameters, DrawTextureParameters, NormalsCommand, Owner, Prefabs, SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters, area::{AreaContext, AreaId}, base_prop_save::BasePropSave, dissolved_pixel::DissolvedPixel, draw_preview, editor_context_menu::{EditorContextMenu, EditorContextMenuData}, flood_fill, get_preview_resolution, material_loader::ExclusiveMaterialHandle, prop::Prop, prop_save::PropSave, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, updates::NetworkPacket, uuid_u64, weapons::bullet_impact_data::BulletImpactData,
+    ClearBackgroundParameters, ClientTickContext,
+    DrawCommand::{self, Flush, ResetToDefaultCamera},
+    DrawNormalParameters, DrawRectangleParameters, DrawTextureDirectParameters,
+    DrawTextureParameters, NormalsCommand, Owner, Prefabs, SetCameraParameters,
+    SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters,
+    area::{AreaContext, AreaId},
+    base_prop_save::BasePropSave,
+    dissolved_pixel::DissolvedPixel,
+    draw_preview,
+    editor_context_menu::{EditorContextMenu, EditorContextMenuData},
+    flood_fill, get_preview_resolution,
+    material_loader::ExclusiveMaterialHandle,
+    prop::Prop,
+    prop_save::PropSave,
+    rapier_to_macroquad,
+    space::Space,
+    texture_loader::ClientTextureLoader,
+    updates::NetworkPacket,
+    uuid_u64,
+    weapons::bullet_impact_data::BulletImpactData,
 };
 use glamx::{IVec2, Pose2, Rot2, vec2};
 use image::{GenericImageView, Pixel};
@@ -334,8 +353,6 @@ impl BaseProp {
             .into(),
         );
 
-        
-
         ctx.add_draw_command(
             self.layer,
             UseMaterialParameters { material: material }.into(),
@@ -350,9 +367,16 @@ impl BaseProp {
             .into(),
         );
 
-        ctx.add_draw_command(self.layer, DrawCommand::ClearBackground(
-            ClearBackgroundParameters { color: Color{ r: 0., g: 0., b: 0., a: 0. } }
-            )
+        ctx.add_draw_command(
+            self.layer,
+            DrawCommand::ClearBackground(ClearBackgroundParameters {
+                color: Color {
+                    r: 0.,
+                    g: 0.,
+                    b: 0.,
+                    a: 0.,
+                },
+            }),
         );
 
         ctx.add_draw_command(
@@ -366,7 +390,6 @@ impl BaseProp {
             .into(),
         );
 
-    
         ctx.add_draw_command(self.layer, ResetToDefaultCamera);
         ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
         //ctx.add_draw_command(self.layer, Flush);
@@ -382,8 +405,6 @@ impl BaseProp {
         if self.voxels_modified_last_tick == false {
             return;
         }
-
-        log::debug!("Not skipping!");
 
         self.initialize_mask(ctx);
         self.draw_mask(ctx);
@@ -528,16 +549,16 @@ impl BaseProp {
                 true,
             );
 
-            ctx.send_network_packet(
-                NewProp {
-                    prop: new_prop.inner_save(space).into(),
-                    area_id,
-                }
-                .into(),
-            );
+            // ctx.send_network_packet(
+            //     NewProp {
+            //         prop: new_prop.inner_save(space).into(),
+            //         area_id,
+            //     }
+            //     .into(),
+            // );
 
             // when we are breaking apart props here we are creating new base props, not the actual prop. this might cause problems
-            props.push(Box::new(new_prop));
+            //props.push(Box::new(new_prop));
         }
 
         // Determine the new voxel state of this prop
@@ -624,11 +645,17 @@ impl BaseProp {
     fn spawn_debris_pixels(
         &mut self,
         impacted_voxels: &Vec<ImpactedVoxel>,
+        ctx: &mut TickContext,
         area_context: &mut AreaContext,
         rotation: Rot2,
         vels: RigidBodyVelocity<f32>,
     ) {
+        let max_dissolved_pixels = ctx.config().max_dissolved_pixels;
+
         for voxel in impacted_voxels {
+            if area_context.dissolved_pixels.len() >= max_dissolved_pixels {
+                return;
+            }
             area_context.dissolved_pixels.push(DissolvedPixel::new(
                 Pose2::new(voxel.world_pos, rotation.angle()),
                 area_context.space,
@@ -736,7 +763,7 @@ impl BaseProp {
             .set_shape(SharedShape::voxels(glamx::vec2(8., 8.), &new_voxels));
 
         // spawn pixel physics objects
-        self.spawn_debris_pixels(&impacted_voxels, area_context, rotation, vels);
+        self.spawn_debris_pixels(&impacted_voxels, ctx, area_context, rotation, vels);
 
         self.despawn_if_no_voxels(area_context, ctx);
 

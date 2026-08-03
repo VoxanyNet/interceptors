@@ -5,6 +5,8 @@ use std::{
     time::SystemTime,
 };
 
+use std::process::Command;
+
 use macroquad::{
     color::{DARKGRAY, GRAY, WHITE},
     input::{KeyCode, is_key_down, is_key_released, is_mouse_button_released, mouse_position},

@@ -1527,7 +1527,20 @@ impl DrawCommands {
     }
 }
 
+pub struct Config {
+    pub max_dissolved_pixels: usize,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            max_dissolved_pixels: 20,
+        }
+    }
+}
+
 pub struct ClientTickContext<'a> {
+    pub graphics_config: &'a mut Config,
     pub network_io: &'a mut ClientIO,
     pub last_tick_duration: &'a web_time::Duration,
     pub client_id: &'a ClientId,
@@ -1548,6 +1561,7 @@ pub struct ClientTickContext<'a> {
 pub struct ServerTickContext<'a> {
     pub network_io: &'a mut ServerIO,
     pub last_tick_duration: web_time::Duration,
+    pub config: &'a mut Config,
 }
 
 pub struct EditorTickContext<'a> {
@@ -1711,6 +1725,14 @@ impl<'a> TickContext<'a> {
             TickContext::Client(client_tick_context) => *client_tick_context.start,
             TickContext::Server(_server_tick_context) => todo!(),
             TickContext::Editor(_editor_tick_context) => todo!(),
+        }
+    }
+
+    pub fn config(&self) -> &Config {
+        match self {
+            TickContext::Client(client_tick_context) => client_tick_context.graphics_config,
+            TickContext::Server(server_tick_context) => server_tick_context.config,
+            TickContext::Editor(editor_tick_context) => unimplemented!(),
         }
     }
 
