@@ -2,8 +2,7 @@ use std::{collections::HashMap, path::PathBuf, str::FromStr};
 
 use glamx::{Pose2, Vec2, vec2};
 use macroquad::{
-    color::WHITE,
-    input::{KeyCode, is_key_released},
+    color::WHITE, input::{KeyCode, is_key_down, is_key_released},
 };
 use noise::{NoiseFn, Perlin};
 use serde::{Deserialize, Serialize};
@@ -578,7 +577,7 @@ impl Area {
     }
 
     pub fn debug_spawn_prop(&mut self, ctx: &mut ClientTickContext) {
-        if is_key_released(KeyCode::E) {
+        if is_key_down(KeyCode::E) {
             let prefab_save: BasePropSave = serde_json::from_str(
                 &ctx.prefabs
                     .get_prefab_data("prefabs\\generic_physics_props\\box2.json"),

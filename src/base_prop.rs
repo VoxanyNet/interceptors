@@ -1,32 +1,16 @@
 use std::{collections::HashSet, fs::read_to_string, path::PathBuf};
 
 use crate::{
-    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawNormalParameters,
-    DrawRectangleParameters, DrawTextureParameters, NormalsCommand, Owner, Prefabs,
-    SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext,
-    UseMaterialParameters,
-    area::{AreaContext, AreaId},
-    base_prop_save::BasePropSave,
-    dissolved_pixel::DissolvedPixel,
-    draw_preview,
-    editor_context_menu::{EditorContextMenu, EditorContextMenuData},
-    flood_fill, get_preview_resolution,
-    material_loader::ExclusiveMaterialHandle,
-    prop::Prop,
-    prop_save::PropSave,
-    rapier_to_macroquad,
-    space::Space,
-    texture_loader::ClientTextureLoader,
-    updates::NetworkPacket,
-    uuid_u64,
-    weapons::bullet_impact_data::BulletImpactData,
+    ClearBackgroundParameters, ClientTickContext, DrawCommand::{self, Flush, ResetToDefaultCamera}, DrawNormalParameters, DrawRectangleParameters, DrawTextureDirectParameters, DrawTextureParameters, NormalsCommand, Owner, Prefabs, SetCameraParameters, SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters, area::{AreaContext, AreaId}, base_prop_save::BasePropSave, dissolved_pixel::DissolvedPixel, draw_preview, editor_context_menu::{EditorContextMenu, EditorContextMenuData}, flood_fill, get_preview_resolution, material_loader::ExclusiveMaterialHandle, prop::Prop, prop_save::PropSave, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, updates::NetworkPacket, uuid_u64, weapons::bullet_impact_data::BulletImpactData,
 };
 use glamx::{IVec2, Pose2, Rot2, vec2};
 use image::{GenericImageView, Pixel};
 use macroquad::{
     color::{BLACK, Color, WHITE},
     math::{Rect, Vec2},
+    text,
     texture::{DrawTextureParams, RenderTarget, Texture2D, render_target},
+    ui::Drag::No,
 };
 use rapier2d::{
     prelude::{
@@ -88,6 +72,7 @@ pub enum Material {
 
 #[derive(Clone, Debug)]
 pub struct BaseProp {
+    pub destroyed_texture: Option<RenderTarget>,
     pub last_ownership_change: web_time::Instant,
     pub rigid_body_handle: RigidBodyHandle,
     pub collider_handle: ColliderHandle,
@@ -145,13 +130,14 @@ impl Prop for BaseProp {
         let pivot = Vec2::new(size.x, size.y);
         let rotation = body.rotation().angle() * -1.;
 
-        self.draw_mask(ctx);
-        self.use_destruction_material(ctx);
+        //self.draw_mask(ctx);
+        //self.use_destruction_material(ctx);
+        self.update_destruction(ctx);
         self.draw_prop_diffuse_texture(ctx, macroquad_pos, size, pivot, rotation);
-        self.use_normals_destruction_rotate_material(ctx);
-        self.draw_normals(ctx, macroquad_pos, size, pivot, rotation);
-        self.reset_normals_material(ctx);
-        self.reset_diffuse_draw_material(ctx);
+        //self.use_normals_destruction_rotate_material(ctx);
+        //self.draw_normals(ctx, macroquad_pos, size, pivot, rotation);
+        //self.reset_normals_material(ctx);
+        //self.reset_diffuse_draw_material(ctx);
     }
 
     fn set_name(&mut self, name: &str) {
@@ -320,6 +306,88 @@ impl BaseProp {
             }
             .into(),
         );
+    }
+
+    fn update_destroyed_texture(&mut self, ctx: &mut TickContext) {
+        let texture = ctx.client_textures().get(&self.sprite_path).clone();
+        let mask = self.mask.as_ref().unwrap();
+        let material = ctx.material_loader().get(&"materials/destruction");
+
+        let destroyed_texture = match &self.destroyed_texture {
+            Some(destroyed_texture) => destroyed_texture.clone(),
+            None => {
+                let destroyed_texture =
+                    render_target(texture.width() as u32, texture.height() as u32);
+                self.destroyed_texture = Some(destroyed_texture.clone());
+
+                destroyed_texture
+            }
+        };
+
+        ctx.add_draw_command(
+            self.layer,
+            SetMaterialTextureParameters {
+                material: material.clone(),
+                texture_name: "Mask".to_string(),
+                texture: mask.texture.clone(),
+            }
+            .into(),
+        );
+
+        
+
+        ctx.add_draw_command(
+            self.layer,
+            UseMaterialParameters { material: material }.into(),
+        );
+
+        ctx.add_draw_command(
+            self.layer,
+            SetCameraParameters {
+                rect: Rect::new(0., 0., texture.width(), texture.height()),
+                render_target: Some(destroyed_texture),
+            }
+            .into(),
+        );
+
+        ctx.add_draw_command(self.layer, DrawCommand::ClearBackground(
+            ClearBackgroundParameters { color: Color{ r: 0., g: 0., b: 0., a: 0. } }
+            )
+        );
+
+        ctx.add_draw_command(
+            self.layer,
+            DrawTextureParameters {
+                texture: self.sprite_path.clone(),
+                position: Vec2::ZERO,
+                color: WHITE,
+                params: DrawTextureParams::default(),
+            }
+            .into(),
+        );
+
+    
+        ctx.add_draw_command(self.layer, ResetToDefaultCamera);
+        ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
+        //ctx.add_draw_command(self.layer, Flush);
+    }
+
+    fn update_destruction(&mut self, ctx: &mut TickContext) {
+        if self.voxels_modified == false {
+            assert!(self.mask.is_none());
+            assert!(self.destroyed_texture.is_none());
+            return;
+        }
+
+        if self.voxels_modified_last_tick == false {
+            return;
+        }
+
+        log::debug!("Not skipping!");
+
+        self.initialize_mask(ctx);
+        self.draw_mask(ctx);
+        self.update_destroyed_texture(ctx);
     }
 
     pub fn draw_preview(
@@ -554,11 +622,11 @@ impl BaseProp {
     }
 
     fn spawn_debris_pixels(
-        &mut self, 
-        impacted_voxels: &Vec<ImpactedVoxel>, 
+        &mut self,
+        impacted_voxels: &Vec<ImpactedVoxel>,
         area_context: &mut AreaContext,
         rotation: Rot2,
-        vels: RigidBodyVelocity<f32>
+        vels: RigidBodyVelocity<f32>,
     ) {
         for voxel in impacted_voxels {
             area_context.dissolved_pixels.push(DissolvedPixel::new(
@@ -569,7 +637,7 @@ impl BaseProp {
                 Some(10.),
                 Some(vels),
             ));
-        }  
+        }
     }
 
     fn despawn_if_no_voxels(&mut self, area_context: &mut AreaContext, ctx: &mut TickContext) {
@@ -588,11 +656,14 @@ impl BaseProp {
         }
     }
 
-    fn update_prop_voxels_from_impacted_voxels(&mut self) {
-        
-    }
+    fn update_prop_voxels_from_impacted_voxels(&mut self) {}
 
-    fn knockback_from_bullet(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext, impact: &BulletImpactData) {
+    fn knockback_from_bullet(
+        &mut self,
+        ctx: &mut TickContext,
+        area_context: &mut AreaContext,
+        impact: &BulletImpactData,
+    ) {
         let rigid_body = area_context
             .space
             .rigid_body_set
@@ -629,7 +700,7 @@ impl BaseProp {
             .unwrap();
         let rotation = rigid_body.rotation().clone();
         let vels = rigid_body.vels().clone();
-        
+
         let impacted_voxels = self.get_impacted_voxels(area_context.space, impact);
 
         // this will probably never be zero
@@ -995,6 +1066,7 @@ impl BaseProp {
         removed_voxels.extend(&other.removed_voxels);
 
         Self {
+            destroyed_texture: None,
             last_tick_removed_voxels: other.last_tick_removed_voxels.clone(), // this feels like a problem but i dont know
             voxels_modified_last_tick: false, // initialized as true because we need draw_mask to run
             last_received_position_update: web_time::Instant::now(),
@@ -1078,16 +1150,14 @@ impl BaseProp {
         Box::new(save)
     }
 
-    fn draw_mask(&mut self, ctx: &mut TickContext) {
-        if self.voxels_modified == false {
-            return;
-        }
-
-        let texture = ctx.client_textures().get(&self.sprite_path).clone();
-
+    fn initialize_mask(&mut self, ctx: &mut TickContext) {
         if self.mask.is_none() {
+            let texture = ctx.client_textures().get(&self.sprite_path).clone();
+
             let mask = render_target(texture.width() as u32, texture.height() as u32);
 
+            // we change to the mask camera twice if we are building the mask for the first time
+            // optimize this
             ctx.add_draw_command(
                 self.layer,
                 DrawCommand::SetCamera(SetCameraParameters {
@@ -1105,19 +1175,14 @@ impl BaseProp {
 
             self.mask = Some(mask)
         }
+    }
 
+    fn draw_mask(&mut self, ctx: &mut TickContext) {
         let mask = self.mask.as_mut().unwrap();
+        let texture = ctx.client_textures().get(&self.sprite_path).clone();
 
-        //log::debug!("Drawing new mask!");
-
-        // POTENTIAL FIX
-        // in the set_camera function there is like a flush thing maybe that will fix it!
-
-        if self.voxels_modified_last_tick == false {
-            ctx.add_draw_command(self.layer, DrawCommand::Flush);
-            return;
-        }
-
+        // we change to the mask camera twice if we are building the mask for the first time
+        // optimize this
         ctx.add_draw_command(
             self.layer,
             DrawCommand::SetCamera(SetCameraParameters {
@@ -1131,24 +1196,8 @@ impl BaseProp {
             DrawCommand::ClearBackground(ClearBackgroundParameters { color: WHITE }),
         );
 
-        // if self.voxels_modified_last_tick == false {
-        //     ctx.add_draw_command(
-        //         self.layer,
-        //         DrawCommand::ResetToDefaultCamera
-        //     );
-        // }
-        //log::debug!("{}", self.removed_voxels.len());
         for removed_voxel in &self.removed_voxels {
             // THIS MASK TEXTURE IS SCALED ALONGSIDE THE REAL TEXTURE SO THE VOXEL SIZE NEEDS TO BE DIVIDED TO KEEP IT CONSTANT
-            //log::debug!("drawing masked voxel at x: {}, y: {}", removed_voxel.x * 8, removed_voxel.y * 8);
-            // draw_rectangle(
-            //     (removed_voxel.x as f32 * (8. / self.scale)),
-            //     ((((removed_voxel.y as f32 * (8. / self.scale)) * -1.) + texture.height()) - (8. / self.scale)),
-            //     8. / self.scale,
-            //     8. / self.scale,
-            //     BLACK
-            // );
-
             ctx.add_draw_command(
                 self.layer,
                 DrawCommand::DrawRectangle(DrawRectangleParameters {
@@ -1279,10 +1328,15 @@ impl BaseProp {
         pivot: Vec2,
         rotation: f32,
     ) {
+        let texture = match &self.destroyed_texture {
+            Some(destroyed_texture) => destroyed_texture.clone().texture,
+            None => ctx.client_textures().get(&self.sprite_path).clone(),
+        };
+
         ctx.add_draw_command(
             self.layer,
-            DrawCommand::DrawTexture(DrawTextureParameters {
-                texture: self.sprite_path.clone(),
+            DrawCommand::DrawTextureDirect(DrawTextureDirectParameters {
+                texture: texture,
                 position: Vec2 {
                     x: draw_pos.x,
                     y: draw_pos.y - pivot.y,

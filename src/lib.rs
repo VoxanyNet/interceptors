@@ -1,5 +1,13 @@
 use std::{
-    collections::{HashMap, HashSet, VecDeque}, f32::consts::PI, fmt::Debug, fs::read_to_string, net::{TcpListener, TcpStream}, ops::Add, path::PathBuf, process::exit, str::FromStr,
+    collections::{HashMap, HashSet, VecDeque},
+    f32::consts::PI,
+    fmt::Debug,
+    fs::read_to_string,
+    net::{TcpListener, TcpStream},
+    ops::Add,
+    path::PathBuf,
+    process::exit,
+    str::FromStr,
 };
 
 use derive_more::From;
@@ -1327,11 +1335,10 @@ impl DrawCommands {
                             None => {
                                 texture_counts.insert(params.texture.clone(), 0);
                                 texture_counts.get_mut(&params.texture).unwrap()
-                            },
+                            }
                         };
 
                         *count += 1;
-
 
                         draw_texture_ex(
                             texture,
@@ -1430,8 +1437,6 @@ impl DrawCommands {
                         draw_text_count += 1;
                     }
                     DrawCommand::UseMaterial(params) => {
-
-                        
                         let then = web_time::Instant::now();
 
                         gl_use_material(&params.material);

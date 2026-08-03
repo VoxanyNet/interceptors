@@ -218,8 +218,8 @@ impl Client {
 
             let then = web_time::Instant::now();
             self.draw().await;
-            self.debug_strings.push(format!("Total draw time: {:?}", then.elapsed()));
-
+            self.debug_strings
+                .push(format!("Total draw time: {:?}", then.elapsed()));
         }
     }
 
@@ -1110,10 +1110,16 @@ impl Client {
         //gl_use_material(&self.material);
 
         let then = web_time::Instant::now();
-        draw_texture_ex(&self.render_target.texture, 0.0, 0., WHITE, DrawTextureParams {
-            dest_size: Some(vec2(screen_width(), screen_height())),
-            ..Default::default()
-        });
+        draw_texture_ex(
+            &self.render_target.texture,
+            0.0,
+            0.,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(screen_width(), screen_height())),
+                ..Default::default()
+            },
+        );
 
         // if let Some(e) = self.normals_render_targets.get(&0) {
         //     draw_texture_ex(

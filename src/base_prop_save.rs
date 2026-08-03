@@ -254,6 +254,7 @@ impl BasePropSave {
             last_ownership_change: web_time::Instant::now(), // this could also be an issue
             last_sent_position_update: web_time::Instant::now(),
             destruction_material_handle: None,
+            destroyed_texture: None,
         };
 
         base_prop
