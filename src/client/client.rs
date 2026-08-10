@@ -22,7 +22,7 @@ use interceptors_lib::{
 };
 use macroquad::{
     camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_released, is_mouse_button_released, show_mouse}, math::{Rect, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, telemetry::{self, DrawCallTelemetry, capture_frame, resume_gl_capture}, text::draw_text, texture::{
-        DrawTextureParams, RenderTarget, build_textures_atlas, draw_texture_ex, render_target,
+        DrawTextureParams, RenderTarget, build_textures_atlas, draw_texture_ex, render_target, render_target_ex,
     }, time::draw_fps, window::{clear_background, get_internal_gl, next_frame, screen_height, screen_width},
 };
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
@@ -219,6 +219,7 @@ impl Client {
             //let e = macroquad::telemetry::textures_count();
           
             if is_key_released(KeyCode::T) {
+                log::debug!("building texture atlas");
                 build_textures_atlas();
             }
             self.tick();
@@ -896,6 +897,8 @@ impl Client {
 
     fn update_world_render_target(&mut self) {
         let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
+        new_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
+
         self.render_target = new_render_target.clone();
         self.camera.render_target = Some(new_render_target);
     }
@@ -909,7 +912,8 @@ impl Client {
             .collect::<Vec<u32>>()
         {
             let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
-
+            new_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
+            
             let old = self
                 .normals_render_targets
                 .insert(lighting_layer, new_render_target);
@@ -1111,6 +1115,8 @@ impl Client {
             self.camera_rect,
             &self.material_loader,
         );
+
+        build_textures_atlas();
 
         let then = web_time::Instant::now();
         set_default_camera();

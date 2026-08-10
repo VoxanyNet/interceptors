@@ -1045,8 +1045,12 @@ impl NormalsCommands {
                 None => {
                     let new_render_target =
                         render_target(diffuse_camera_rect.w as u32, diffuse_camera_rect.h as u32);
+                    
+                    new_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
 
                     normals_render_targets.insert(light_layer, new_render_target);
+
+                    
 
                     normals_render_targets.get(&light_layer).unwrap()
                 }
@@ -1329,7 +1333,7 @@ impl DrawCommands {
                         let then = web_time::Instant::now();
 
                         let texture = textures.get(&params.texture);
-
+                        
                         let count = match texture_counts.get_mut(&params.texture) {
                             Some(i) => i,
                             None => {
@@ -1534,7 +1538,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            max_dissolved_pixels: 20,
+            max_dissolved_pixels: 1000,
         }
     }
 }

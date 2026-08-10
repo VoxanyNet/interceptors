@@ -144,6 +144,8 @@ impl BasePropSave {
 
                 let max_voxel_y = ((image.height() * self.scale as u32) as i32 / 8) - 1;
 
+              
+
                 match &self.voxels {
                     Some(voxels) => voxels.clone(),
                     None => {

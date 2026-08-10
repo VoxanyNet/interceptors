@@ -25,11 +25,7 @@ use crate::{
 use glamx::{IVec2, Pose2, Rot2, vec2};
 use image::{GenericImageView, Pixel};
 use macroquad::{
-    color::{BLACK, Color, WHITE},
-    math::{Rect, Vec2},
-    text,
-    texture::{DrawTextureParams, RenderTarget, Texture2D, render_target},
-    ui::Drag::No,
+    color::{BLACK, Color, RED, WHITE}, math::{Rect, Vec2}, text, texture::{DrawTextureParams, Image, RenderTarget, Texture2D, render_target}, ui::Drag::No,
 };
 use rapier2d::{
     prelude::{
@@ -91,7 +87,7 @@ pub enum Material {
 
 #[derive(Clone, Debug)]
 pub struct BaseProp {
-    pub destroyed_texture: Option<RenderTarget>,
+    pub destroyed_texture: Option<Texture2D>,
     pub last_ownership_change: web_time::Instant,
     pub rigid_body_handle: RigidBodyHandle,
     pub collider_handle: ColliderHandle,
@@ -329,70 +325,97 @@ impl BaseProp {
 
     fn update_destroyed_texture(&mut self, ctx: &mut TickContext) {
         let texture = ctx.client_textures().get(&self.sprite_path).clone();
-        let mask = self.mask.as_ref().unwrap();
-        let material = ctx.material_loader().get(&"materials/destruction");
 
-        let destroyed_texture = match &self.destroyed_texture {
-            Some(destroyed_texture) => destroyed_texture.clone(),
-            None => {
-                let destroyed_texture =
-                    render_target(texture.width() as u32, texture.height() as u32);
-                self.destroyed_texture = Some(destroyed_texture.clone());
+        let then = web_time::Instant::now();
+        let mut data = texture.get_texture_data();
 
-                destroyed_texture
+        let mut rectangles: Vec<Rect> = Vec::new();
+
+        for removed_voxel in &self.removed_voxels {
+            rectangles.push(
+                Rect {
+                    x: (removed_voxel.x as f32 * (8. / self.scale)),
+                    y: ((((removed_voxel.y as f32 * (8. / self.scale)) * -1.)
+                        + texture.height())
+                        - (8. / self.scale)),
+                    w: 8. / self.scale,
+                    h: 8. / self.scale,
+                }
+            );
+        }
+
+        for rectangle in rectangles {
+
+            for x in (rectangle.x as u32)..(rectangle.x as u32 + rectangle.w as u32) {
+                for y in (rectangle.y as u32)..(rectangle.y as u32 + rectangle.h as u32) {
+                    data.set_pixel(x, y, Color::new(0., 0., 0., 0.));
+                }
             }
-        };
+        }
+        
+        let destroyed_texture = Texture2D::from_image(&data);
+        destroyed_texture.set_filter(macroquad::texture::FilterMode::Nearest);
 
-        ctx.add_draw_command(
-            self.layer,
-            SetMaterialTextureParameters {
-                material: material.clone(),
-                texture_name: "Mask".to_string(),
-                texture: mask.texture.clone(),
-            }
-            .into(),
-        );
 
-        ctx.add_draw_command(
-            self.layer,
-            UseMaterialParameters { material: material }.into(),
-        );
+        self.destroyed_texture = Some(destroyed_texture);
 
-        ctx.add_draw_command(
-            self.layer,
-            SetCameraParameters {
-                rect: Rect::new(0., 0., texture.width(), texture.height()),
-                render_target: Some(destroyed_texture),
-            }
-            .into(),
-        );
+        return;
 
-        ctx.add_draw_command(
-            self.layer,
-            DrawCommand::ClearBackground(ClearBackgroundParameters {
-                color: Color {
-                    r: 0.,
-                    g: 0.,
-                    b: 0.,
-                    a: 0.,
-                },
-            }),
-        );
+        // ctx.add_draw_command(
+        //     self.layer,
+        //     SetMaterialTextureParameters {
+        //         material: material.clone(),
+        //         texture_name: "Mask".to_string(),
+        //         texture: mask.texture.clone(),
+        //     }
+        //     .into(),
+        // );
 
-        ctx.add_draw_command(
-            self.layer,
-            DrawTextureParameters {
-                texture: self.sprite_path.clone(),
-                position: Vec2::ZERO,
-                color: WHITE,
-                params: DrawTextureParams::default(),
-            }
-            .into(),
-        );
+        // ctx.add_draw_command(
+        //     self.layer,
+        //     UseMaterialParameters { material: material }.into(),
+        // );
 
-        ctx.add_draw_command(self.layer, ResetToDefaultCamera);
-        ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
-        //ctx.add_draw_command(self.layer, Flush);
+        // ctx.add_draw_command(
+        //     self.layer,
+        //     SetCameraParameters {
+        //         rect: Rect::new(0., 0., texture.width(), texture.height()),
+        //         render_target: Some(destroyed_texture_render_target.clone()),
+        //     }
+        //     .into(),
+        // );
+
+        // ctx.add_draw_command(
+        //     self.layer,
+        //     DrawCommand::ClearBackground(ClearBackgroundParameters {
+        //         color: Color {
+        //             r: 0.,
+        //             g: 0.,
+        //             b: 0.,
+        //             a: 0.,
+        //         },
+        //     }),
+        // );
+
+        // ctx.add_draw_command(
+        //     self.layer,
+        //     DrawTextureParameters {
+        //         texture: self.sprite_path.clone(),
+        //         position: Vec2::ZERO,
+        //         color: WHITE,
+        //         params: DrawTextureParams::default(),
+        //     }
+        //     .into(),
+        // );
+
+        
+
+        // ctx.add_draw_command(self.layer, ResetToDefaultCamera);
+        // ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
+
+        
+
+
     }
 
     fn update_destruction(&mut self, ctx: &mut TickContext) {
@@ -406,8 +429,8 @@ impl BaseProp {
             return;
         }
 
-        self.initialize_mask(ctx);
-        self.draw_mask(ctx);
+        //self.initialize_mask(ctx);
+        //self.draw_mask(ctx);
         self.update_destroyed_texture(ctx);
     }
 
@@ -549,16 +572,16 @@ impl BaseProp {
                 true,
             );
 
-            // ctx.send_network_packet(
-            //     NewProp {
-            //         prop: new_prop.inner_save(space).into(),
-            //         area_id,
-            //     }
-            //     .into(),
-            // );
+            ctx.send_network_packet(
+                NewProp {
+                    prop: new_prop.inner_save(space).into(),
+                    area_id,
+                }
+                .into(),
+            );
 
             // when we are breaking apart props here we are creating new base props, not the actual prop. this might cause problems
-            //props.push(Box::new(new_prop));
+            props.push(Box::new(new_prop));
         }
 
         // Determine the new voxel state of this prop
@@ -1205,23 +1228,25 @@ impl BaseProp {
     }
 
     fn draw_mask(&mut self, ctx: &mut TickContext) {
-        let mask = self.mask.as_mut().unwrap();
+        //let mask = self.mask.as_mut().unwrap();
         let texture = ctx.client_textures().get(&self.sprite_path).clone();
-
+        
+        let destroyed_texture = Texture2D::from_image(&texture.get_texture_data());
+        
         // we change to the mask camera twice if we are building the mask for the first time
         // optimize this
-        ctx.add_draw_command(
-            self.layer,
-            DrawCommand::SetCamera(SetCameraParameters {
-                rect: Rect::new(0., 0., mask.texture.width(), mask.texture.height()),
-                render_target: Some(mask.clone()),
-            }),
-        );
+        // ctx.add_draw_command(
+        //     self.layer,
+        //     DrawCommand::SetCamera(SetCameraParameters {
+        //         rect: Rect::new(0., 0., mask.texture.width(), mask.texture.height()),
+        //         render_target: Some(mask.clone()),
+        //     }),
+        // );
 
-        ctx.add_draw_command(
-            self.layer,
-            DrawCommand::ClearBackground(ClearBackgroundParameters { color: WHITE }),
-        );
+        // ctx.add_draw_command(
+        //     self.layer,
+        //     DrawCommand::ClearBackground(ClearBackgroundParameters { color: WHITE }),
+        // );
 
         for removed_voxel in &self.removed_voxels {
             // THIS MASK TEXTURE IS SCALED ALONGSIDE THE REAL TEXTURE SO THE VOXEL SIZE NEEDS TO BE DIVIDED TO KEEP IT CONSTANT
@@ -1356,7 +1381,7 @@ impl BaseProp {
         rotation: f32,
     ) {
         let texture = match &self.destroyed_texture {
-            Some(destroyed_texture) => destroyed_texture.clone().texture,
+            Some(destroyed_texture) => destroyed_texture.clone(),
             None => ctx.client_textures().get(&self.sprite_path).clone(),
         };
 
