@@ -6,6 +6,7 @@ use macroquad::{
     texture::Image,
     window::Conf,
 };
+use wasm_logger::Config;
 
 use crate::client::Client;
 
