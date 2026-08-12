@@ -25,7 +25,7 @@ use crate::{
 use glamx::{IVec2, Pose2, Rot2, vec2};
 use image::{GenericImageView, Pixel};
 use macroquad::{
-    color::{BLACK, Color, RED, WHITE}, math::{Rect, Vec2}, text, texture::{DrawTextureParams, Image, RenderTarget, Texture2D, render_target}, ui::Drag::No,
+    color::{BLACK, Color, RED, WHITE}, math::{Rect, Vec2}, text, texture::{DrawTextureParams, FilterMode::Nearest, Image, RenderTarget, Texture2D, render_target}, ui::Drag::No,
 };
 use rapier2d::{
     prelude::{
@@ -88,6 +88,7 @@ pub enum Material {
 #[derive(Clone, Debug)]
 pub struct BaseProp {
     pub destroyed_texture: Option<Texture2D>,
+    pub destroyed_normals_texture: Option<Texture2D>,
     pub last_ownership_change: web_time::Instant,
     pub rigid_body_handle: RigidBodyHandle,
     pub collider_handle: ColliderHandle,
@@ -149,6 +150,7 @@ impl Prop for BaseProp {
         //self.use_destruction_material(ctx);
         self.update_destruction(ctx);
         self.draw_prop_diffuse_texture(ctx, macroquad_pos, size, pivot, rotation);
+        self.draw_normals(ctx, macroquad_pos, size, pivot, rotation);
         //self.use_normals_destruction_rotate_material(ctx);
         //self.draw_normals(ctx, macroquad_pos, size, pivot, rotation);
         //self.reset_normals_material(ctx);
@@ -324,40 +326,42 @@ impl BaseProp {
     }
 
     fn update_destroyed_texture(&mut self, ctx: &mut TickContext) {
-        let texture = ctx.client_textures().get(&self.sprite_path).clone();
 
-        let then = web_time::Instant::now();
+        let texture = ctx.client_textures().get(&self.sprite_path).clone();
+        let normals_texture = ctx.client_textures().get(&"assets/box2_normal.png".into());
+
         let mut data = texture.get_texture_data();
+        let mut normals_data = normals_texture.get_texture_data();
 
         let mut rectangles: Vec<Rect> = Vec::new();
 
         for removed_voxel in &self.removed_voxels {
-            rectangles.push(
-                Rect {
-                    x: (removed_voxel.x as f32 * (8. / self.scale)),
-                    y: ((((removed_voxel.y as f32 * (8. / self.scale)) * -1.)
-                        + texture.height())
-                        - (8. / self.scale)),
-                    w: 8. / self.scale,
-                    h: 8. / self.scale,
-                }
-            );
+            rectangles.push(Rect {
+                x: (removed_voxel.x as f32 * (8. / self.scale)),
+                y: ((((removed_voxel.y as f32 * (8. / self.scale)) * -1.) + texture.height())
+                    - (8. / self.scale)),
+                w: 8. / self.scale,
+                h: 8. / self.scale,
+            });
         }
 
         for rectangle in rectangles {
-
             for x in (rectangle.x as u32)..(rectangle.x as u32 + rectangle.w as u32) {
                 for y in (rectangle.y as u32)..(rectangle.y as u32 + rectangle.h as u32) {
                     data.set_pixel(x, y, Color::new(0., 0., 0., 0.));
+                    normals_data.set_pixel(x, y, Color::new(0., 0., 0., 0.));
                 }
             }
         }
-        
-        let destroyed_texture = Texture2D::from_image(&data);
-        destroyed_texture.set_filter(macroquad::texture::FilterMode::Nearest);
 
+        let destroyed_texture = Texture2D::from_image(&data);
+        let destroyed_normals_texture = Texture2D::from_image(&normals_data);
+
+        destroyed_texture.set_filter(macroquad::texture::FilterMode::Nearest);
+        destroyed_normals_texture.set_filter(Nearest);
 
         self.destroyed_texture = Some(destroyed_texture);
+        self.destroyed_normals_texture = Some(destroyed_normals_texture);
 
         return;
 
@@ -408,14 +412,8 @@ impl BaseProp {
         //     .into(),
         // );
 
-        
-
         // ctx.add_draw_command(self.layer, ResetToDefaultCamera);
         // ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
-
-        
-
-
     }
 
     fn update_destruction(&mut self, ctx: &mut TickContext) {
@@ -1116,6 +1114,7 @@ impl BaseProp {
         removed_voxels.extend(&other.removed_voxels);
 
         Self {
+            destroyed_normals_texture: None,
             destroyed_texture: None,
             last_tick_removed_voxels: other.last_tick_removed_voxels.clone(), // this feels like a problem but i dont know
             voxels_modified_last_tick: false, // initialized as true because we need draw_mask to run
@@ -1230,9 +1229,9 @@ impl BaseProp {
     fn draw_mask(&mut self, ctx: &mut TickContext) {
         //let mask = self.mask.as_mut().unwrap();
         let texture = ctx.client_textures().get(&self.sprite_path).clone();
-        
+
         let destroyed_texture = Texture2D::from_image(&texture.get_texture_data());
-        
+
         // we change to the mask camera twice if we are building the mask for the first time
         // optimize this
         // ctx.add_draw_command(
@@ -1321,11 +1320,19 @@ impl BaseProp {
         pivot: Vec2,
         rotation: f32,
     ) {
+
+        let texture = match &self.destroyed_normals_texture {
+            Some(texture) => texture,
+            None => {
+                ctx.client_textures().get(&"assets/box2_normal.png".into())
+            },
+        };
+
         ctx.add_normal_map_draw_command(
             0,
             0,
             DrawNormalParameters {
-                texture: "assets/box2_normal.png".into(),
+                texture: texture.clone(),
                 position: Vec2 {
                     x: draw_pos.x,
                     y: draw_pos.y - pivot.y,

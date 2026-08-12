@@ -580,7 +580,7 @@ impl Area {
     }
 
     pub fn debug_spawn_prop(&mut self, ctx: &mut ClientTickContext) {
-        if is_key_down(KeyCode::E) {
+        if is_key_released(KeyCode::E) || is_key_down(KeyCode::T) {
             let prefab_save: BasePropSave = serde_json::from_str(
                 &ctx.prefabs
                     .get_prefab_data("prefabs\\generic_physics_props\\box2.json"),

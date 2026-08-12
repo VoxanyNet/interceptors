@@ -21,8 +21,9 @@ use interceptors_lib::{
     world::World,
 };
 use macroquad::{
-    camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_released, is_mouse_button_released, show_mouse}, math::{Rect, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, telemetry::{self, DrawCallTelemetry, capture_frame, resume_gl_capture}, text::draw_text, texture::{
-        DrawTextureParams, RenderTarget, build_textures_atlas, draw_texture_ex, render_target, render_target_ex,
+    camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_down, is_key_released, is_mouse_button_released, show_mouse}, math::{Rect, vec2}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, telemetry::{self, DrawCallTelemetry, capture_frame, resume_gl_capture}, text::draw_text, texture::{
+        DrawTextureParams, RenderTarget, build_textures_atlas, draw_texture_ex, render_target,
+        render_target_ex,
     }, time::draw_fps, window::{clear_background, get_internal_gl, next_frame, screen_height, screen_width},
 };
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
@@ -212,12 +213,10 @@ impl Client {
 
         log::debug!("{:?}", telemetry::gpu_queries());
 
-        
         //unsafe{get_internal_gl().quad_gl.}
         loop {
-            
             //let e = macroquad::telemetry::textures_count();
-          
+
             if is_key_released(KeyCode::T) {
                 log::debug!("building texture atlas");
                 build_textures_atlas();
@@ -897,7 +896,9 @@ impl Client {
 
     fn update_world_render_target(&mut self) {
         let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
-        new_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
+        new_render_target
+            .texture
+            .set_filter(macroquad::texture::FilterMode::Nearest);
 
         self.render_target = new_render_target.clone();
         self.camera.render_target = Some(new_render_target);
@@ -912,8 +913,10 @@ impl Client {
             .collect::<Vec<u32>>()
         {
             let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
-            new_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
-            
+            new_render_target
+                .texture
+                .set_filter(macroquad::texture::FilterMode::Nearest);
+
             let old = self
                 .normals_render_targets
                 .insert(lighting_layer, new_render_target);
@@ -1023,6 +1026,18 @@ impl Client {
         }
     }
 
+    fn setup_camera(&mut self) {
+        let shaken_camera_rect = self.calculate_shaken_camera_rect();
+        let mut camera = Camera2D::from_display_rect(shaken_camera_rect);
+        self.apply_screen_shake_decays();
+        camera.render_target = Some(self.render_target.clone());
+        camera.zoom.y = -camera.zoom.y;
+
+        self.camera = camera;
+    }
+
+
+
     fn draw_memory_usage(&mut self) {
         if let Some(usage) = memory_stats::memory_stats() {
             let mb_usage = usage.physical_mem / 1000000;
@@ -1049,26 +1064,9 @@ impl Client {
             draw_text("No memory stats", 0., 100., 20., WHITE);
         }
     }
-    pub async fn draw(&mut self) {
-        let shaken_camera_rect = self.calculate_shaken_camera_rect();
 
-        // update the camera with new camera rect
-        let mut camera = Camera2D::from_display_rect(shaken_camera_rect);
-
-        self.apply_screen_shake_decays();
-
-        camera.render_target = Some(self.render_target.clone());
-
-        camera.zoom.y = -camera.zoom.y;
-
-        self.camera = camera;
-
-        set_camera(&self.camera);
-
-        clear_background(BLACK);
-
-        self.draw_commands.clear();
-        self.normal_map_draw_commands.clear();
+    async fn draw_world(&mut self) {
+        self.setup_camera();
 
         let mut ctx: TickContext = TickContext::Client(ClientTickContext {
             normal_map_draw_commands: &mut self.normal_map_draw_commands,
@@ -1090,13 +1088,8 @@ impl Client {
         })
         .into();
 
-        let then = web_time::Instant::now();
-
         self.world.draw(&mut ctx);
 
-        let _draw_commands_time = then.elapsed();
-
-        let then = web_time::Instant::now();
         self.draw_commands
             .render(
                 &mut self.debug_strings,
@@ -1104,10 +1097,9 @@ impl Client {
                 Some(&self.camera),
                 &self.fonts,
                 &self.material_loader,
+                true
             )
             .await;
-
-        let _render_time = then.elapsed();
 
         self.normal_map_draw_commands.render(
             &self.textures,
@@ -1116,21 +1108,6 @@ impl Client {
             &self.material_loader,
         );
 
-        build_textures_atlas();
-
-        let then = web_time::Instant::now();
-        set_default_camera();
-        self.debug_strings
-            .push(format!("Set default camera: {:?}", then.elapsed()));
-
-        self.debug_strings.push(format!(
-            "Command count: {:?}",
-            self.draw_commands.command_count()
-        ));
-
-        //gl_use_material(&self.material);
-
-        let then = web_time::Instant::now();
         draw_texture_ex(
             &self.render_target.texture,
             0.0,
@@ -1142,30 +1119,25 @@ impl Client {
             },
         );
 
-        // if let Some(e) = self.normals_render_targets.get(&0) {
-        //     draw_texture_ex(
-        //         &e.texture,
-        //         0.,
-        //         0.,
-        //         WHITE,
-        //         DrawTextureParams {
-        //             dest_size: Some(vec2(screen_width(), screen_height())),
-        //             ..Default::default()
-        //         },
-        //     );
-        // }
+        if let Some(e) = self.normals_render_targets.get(&0) {
 
-        self.debug_strings
-            .push(format!("Drawing texture thing: {:?}", then.elapsed()));
+            if is_key_down(KeyCode::N) {
+                draw_texture_ex(
+                    &e.texture,
+                    0.,
+                    0.,
+                    WHITE,
+                    DrawTextureParams {
+                        dest_size: Some(vec2(screen_width(), screen_height())),
+                        ..Default::default()
+                    },
+                );
+            }
+            
+        }
+    }
 
-        let then = web_time::Instant::now();
-        gl_use_default_material();
-
-        self.draw_commands.clear();
-
-        self.debug_strings
-            .push(format!("Use default material: {:?}", then.elapsed()));
-
+    async fn draw_hud(&mut self) {
         let mut ctx: TickContext = TickContext::Client(ClientTickContext {
             normal_map_draw_commands: &mut self.normal_map_draw_commands,
             debug_strings: &mut self.debug_strings,
@@ -1196,10 +1168,15 @@ impl Client {
                 None,
                 &self.fonts,
                 &self.material_loader,
+                false
             )
             .await;
-        self.debug_strings
-            .push(format!("Draw hud: {:?}", then.elapsed()));
+    }
+    pub async fn draw(&mut self) {
+        
+
+        self.draw_world().await;
+        self.draw_hud().await;
 
         // hud stuff needs to be here for now and use the native draw functions until i add a draw_hud function
         draw_fps();
@@ -1215,16 +1192,16 @@ impl Client {
         // draw_text(&format!("Render time: {:?}", render_time), 0., 140., 20., WHITE);
         // draw_text(&format!("Last tick time: {:?}", self.last_tick_duration), 0., 160., 20., WHITE);
 
-        let then = web_time::Instant::now();
+
 
         if is_key_released(KeyCode::H) {
             capture_frame();
-            
+
             let e = macroquad::telemetry::drawcalls().len();
             log::debug!("{}", e);
         }
-        
 
+        let then = web_time::Instant::now();
         next_frame().await;
 
         self.debug_strings

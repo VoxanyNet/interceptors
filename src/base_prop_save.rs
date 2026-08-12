@@ -144,8 +144,6 @@ impl BasePropSave {
 
                 let max_voxel_y = ((image.height() * self.scale as u32) as i32 / 8) - 1;
 
-              
-
                 match &self.voxels {
                     Some(voxels) => voxels.clone(),
                     None => {
@@ -227,6 +225,7 @@ impl BasePropSave {
         };
 
         let base_prop = BaseProp {
+            destroyed_normals_texture: None,
             last_tick_removed_voxels: vec![],
             voxels_modified_last_tick: true, // initializing this to true to make draw_mask() run, but maybe this should be improved
             last_received_position_update: web_time::Instant::now(),

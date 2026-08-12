@@ -22,6 +22,8 @@ impl World {
     }
 
     pub fn draw(&mut self, ctx: &mut TickContext) {
+
+        
         for area in &mut self.areas {
             area.draw(ctx)
         }

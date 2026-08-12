@@ -15,15 +15,7 @@ use ewebsock::{WsReceiver, WsSender};
 use glamx::Vec3;
 use include_dir::{Dir, include_dir};
 use macroquad::{
-    camera::{Camera2D, set_camera, set_default_camera},
-    color::{Color, WHITE},
-    input::{KeyCode, is_key_down, is_key_released, mouse_position},
-    math::{Rect, Vec2, Vec4, vec2},
-    prelude::{Material, gl_use_default_material, gl_use_material, glam},
-    shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex},
-    text::{Font, TextParams, draw_text_ex},
-    texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex, render_target},
-    window::{clear_background, get_internal_gl},
+    camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, Color, WHITE}, input::{KeyCode, is_key_down, is_key_released, mouse_position}, math::{Rect, Vec2, Vec4, vec2}, prelude::{Material, gl_use_default_material, gl_use_material, glam}, shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex}, text::{Font, TextParams, draw_text_ex}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex, render_target}, window::{clear_background, get_internal_gl},
 };
 use rapier2d::{
     parry::query::Ray,
@@ -1007,6 +999,7 @@ impl NormalsCommands {
         }
     }
 
+    /// Resets to default camera upon completion
     pub fn render(
         &mut self,
         textures: &ClientTextureLoader,
@@ -1014,6 +1007,7 @@ impl NormalsCommands {
         // normals need to line up with the diffuse camera
         diffuse_camera_rect: Rect,
         materials: &MaterialLoader,
+        
     ) {
         let mut light_layers: Vec<u32> = self.commands.keys().cloned().collect();
 
@@ -1045,12 +1039,12 @@ impl NormalsCommands {
                 None => {
                     let new_render_target =
                         render_target(diffuse_camera_rect.w as u32, diffuse_camera_rect.h as u32);
-                    
-                    new_render_target.texture.set_filter(macroquad::texture::FilterMode::Nearest);
+
+                    new_render_target
+                        .texture
+                        .set_filter(macroquad::texture::FilterMode::Nearest);
 
                     normals_render_targets.insert(light_layer, new_render_target);
-
-                    
 
                     normals_render_targets.get(&light_layer).unwrap()
                 }
@@ -1091,7 +1085,7 @@ impl NormalsCommands {
                                 -draw_normal_parameters.params.rotation,
                             );
 
-                            let texture = textures.get(&draw_normal_parameters.texture);
+                            let texture = &draw_normal_parameters.texture;
                             draw_texture_ex(
                                 texture,
                                 draw_normal_parameters.position.x,
@@ -1100,41 +1094,46 @@ impl NormalsCommands {
                                 draw_normal_parameters.params.clone(),
                             );
                         }
-                        NormalsCommand::UseMaterial(use_material_parameters) => {
-                            gl_use_material(&use_material_parameters.material);
-                        }
+                        // NormalsCommand::UseMaterial(use_material_parameters) => {
+                        //     gl_use_material(&use_material_parameters.material);
+                        // }
 
-                        NormalsCommand::Flush => unsafe {
-                            get_internal_gl().flush();
-                        },
+                        // NormalsCommand::Flush => unsafe {
+                        //     get_internal_gl().flush();
+                        // },
 
-                        NormalsCommand::UseDefaultMaterial => {
-                            gl_use_material(&rotate_normals_material);
-                        }
-                        NormalsCommand::SetMaterialTexture(params) => {
-                            params
-                                .material
-                                .set_texture(&params.texture_name, params.texture.clone());
-                        }
-                        NormalsCommand::SetMaterialUniformParameters(params) => {
-                            match params.uniform {
-                                UniformType::Float1(uniform) => {
-                                    params.material.set_uniform(&params.uniform_name, uniform);
-                                }
-                                UniformType::Float2(uniform) => {
-                                    params.material.set_uniform(&params.uniform_name, uniform);
-                                }
-                                UniformType::Float3(uniform) => {
-                                    params.material.set_uniform(&params.uniform_name, uniform);
-                                }
-                            }
-                        }
+                        // NormalsCommand::UseDefaultMaterial => {
+                        //     gl_use_material(&rotate_normals_material);
+                        // }
+                        // NormalsCommand::SetMaterialTexture(params) => {
+                        //     params
+                        //         .material
+                        //         .set_texture(&params.texture_name, params.texture.clone());
+                        // }
+                        // NormalsCommand::SetMaterialUniformParameters(params) => {
+                        //     match params.uniform {
+                        //         UniformType::Float1(uniform) => {
+                        //             params.material.set_uniform(&params.uniform_name, uniform);
+                        //         }
+                        //         UniformType::Float2(uniform) => {
+                        //             params.material.set_uniform(&params.uniform_name, uniform);
+                        //         }
+                        //         UniformType::Float3(uniform) => {
+                        //             params.material.set_uniform(&params.uniform_name, uniform);
+                        //         }
+                        //     }
+                        // },
+                        _ => unimplemented!() // some of these commands causes huge performance losses
                     }
                 }
             }
         }
 
         gl_use_default_material();
+
+        set_default_camera();
+        
+        self.clear();
     }
     pub fn add_command(&mut self, lighting_layer: u32, draw_layer: u32, command: NormalsCommand) {
         let lighting_layer = match self.commands.get_mut(&lighting_layer) {
@@ -1171,7 +1170,7 @@ pub enum NormalsCommand {
 
 #[derive(Debug, From)]
 pub struct DrawNormalParameters {
-    pub texture: PathBuf,
+    pub texture: Texture2D,
     pub position: Vec2,
     pub params: DrawTextureParams,
 }
@@ -1239,7 +1238,21 @@ impl DrawCommands {
         default_camera: Option<&Camera2D>,
         fonts: &FontLoader,
         _materials: &MaterialLoader,
+        clear: bool, // your not a real coder!!!!
+
+        
     ) {
+
+        
+
+        if let Some(default_camera) = default_camera {
+            set_camera(default_camera);
+        }
+
+        if clear {
+            clear_background(BLACK);
+        }
+
         let layers = self.get_layers();
 
         let mut draw_texture_direct_duration = web_time::Duration::ZERO;
@@ -1333,7 +1346,7 @@ impl DrawCommands {
                         let then = web_time::Instant::now();
 
                         let texture = textures.get(&params.texture);
-                        
+
                         let count = match texture_counts.get_mut(&params.texture) {
                             Some(i) => i,
                             None => {
@@ -1528,6 +1541,10 @@ impl DrawCommands {
         ));
 
         debug_strings.push(format!("Flush: {:?}, {}", flush_duration, flush_count));
+
+        self.clear();
+
+        set_default_camera();
     }
 }
 
@@ -1538,7 +1555,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            max_dissolved_pixels: 1000,
+            max_dissolved_pixels: 1,
         }
     }
 }

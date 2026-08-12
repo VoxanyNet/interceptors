@@ -819,6 +819,7 @@ impl AreaEditor {
                 None,
                 &self.fonts,
                 &self.material_loader,
+                false
             )
             .await;
         self.draw_commands.clear();
@@ -861,6 +862,7 @@ impl AreaEditor {
                 Some(&camera),
                 &self.fonts,
                 &self.material_loader,
+                true
             )
             .await;
 
