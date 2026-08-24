@@ -22,6 +22,19 @@
   ],
   "players": [],
   "backgrounds": [
+    {
+      "repeat": true,
+      "pos": [
+        569.3125,
+        263.8125
+      ],
+      "sprite_path": "assets/checkerboard.png",
+      "size": [
+        1000.0,
+        650.0
+      ],
+      "parallax": 0.25
+    }
   ],
   "generic_physics_props": [
 

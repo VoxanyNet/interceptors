@@ -986,7 +986,7 @@ pub struct Light {
 }
 
 pub struct NormalsCommands {
-    commands: HashMap<u32, HashMap<u32, Vec<NormalsCommand>>>,
+    commands: HashMap<u32, Vec<NormalsCommand>>,
 }
 
 impl NormalsCommands {
@@ -1003,130 +1003,83 @@ impl NormalsCommands {
     pub fn render(
         &mut self,
         textures: &ClientTextureLoader,
-        normals_render_targets: &mut HashMap<u32, RenderTarget>,
+        normals_render_targets: &RenderTarget,
         // normals need to line up with the diffuse camera
         diffuse_camera_rect: Rect,
         materials: &MaterialLoader,
         
     ) {
-        let mut light_layers: Vec<u32> = self.commands.keys().cloned().collect();
+        let mut layers: Vec<u32> = self.commands.keys().cloned().collect();
 
-        light_layers.sort();
-
-        // drop any light layer render targets that aren't referenced in the commands
-        let mut layers_to_drop: Vec<u32> = vec![];
-        for lighting_layer in normals_render_targets.keys() {
-            if !light_layers.contains(lighting_layer) {
-                layers_to_drop.push(*lighting_layer);
-            }
-        }
-        for lighting_layer in layers_to_drop {
-            log::debug!("Dropping lighting layer: {:?}", lighting_layer);
-            normals_render_targets.remove(&lighting_layer);
-        }
+        layers.sort();
 
         let mut camera = Camera2D::from_display_rect(diffuse_camera_rect);
-
         camera.zoom.y = -camera.zoom.y;
+        camera.render_target = Some(normals_render_targets.clone());
 
         let rotate_normals_material = materials.get("materials/rotate_normals");
 
         gl_use_material(&rotate_normals_material);
 
-        for light_layer in light_layers {
-            let render_target = match normals_render_targets.get(&light_layer) {
-                Some(render_target) => render_target,
-                None => {
-                    let new_render_target =
-                        render_target(diffuse_camera_rect.w as u32, diffuse_camera_rect.h as u32);
-
-                    new_render_target
-                        .texture
-                        .set_filter(macroquad::texture::FilterMode::Nearest);
-
-                    normals_render_targets.insert(light_layer, new_render_target);
-
-                    normals_render_targets.get(&light_layer).unwrap()
-                }
-            };
-
-            // update the camera to use this lighting layer's render target
-            camera.render_target = Some(render_target.clone());
+        for layer in layers {
 
             set_camera(&camera);
 
-            // clear background for this lighting layer
-            clear_background(Color::new(0., 0., 0., 0.));
+            clear_background(Color::new(0.5, 0.5, 1., 1.));
 
-            let mut draw_layers: Vec<u32> = self
-                .commands
-                .get(&light_layer)
-                .unwrap()
-                .keys()
-                .cloned()
-                .collect();
+            let commands = self.commands.get(&layer).unwrap();
 
-            draw_layers.sort();
+            for command in commands {
+                match command {
+                    NormalsCommand::DrawNormal(draw_normal_parameters) => {
+                        rotate_normals_material.set_uniform(
+                            "rotation",
+                            // use negative of texture rotation
+                            -draw_normal_parameters.params.rotation,
+                        );
 
-            for draw_layer in draw_layers {
-                let commands = self
-                    .commands
-                    .get(&light_layer)
-                    .unwrap()
-                    .get(&draw_layer)
-                    .unwrap();
-
-                for command in commands {
-                    match command {
-                        NormalsCommand::DrawNormal(draw_normal_parameters) => {
-                            rotate_normals_material.set_uniform(
-                                "rotation",
-                                // use negative of texture rotation
-                                -draw_normal_parameters.params.rotation,
-                            );
-
-                            let texture = &draw_normal_parameters.texture;
-                            draw_texture_ex(
-                                texture,
-                                draw_normal_parameters.position.x,
-                                draw_normal_parameters.position.y,
-                                WHITE,
-                                draw_normal_parameters.params.clone(),
-                            );
-                        }
-                        // NormalsCommand::UseMaterial(use_material_parameters) => {
-                        //     gl_use_material(&use_material_parameters.material);
-                        // }
-
-                        // NormalsCommand::Flush => unsafe {
-                        //     get_internal_gl().flush();
-                        // },
-
-                        // NormalsCommand::UseDefaultMaterial => {
-                        //     gl_use_material(&rotate_normals_material);
-                        // }
-                        // NormalsCommand::SetMaterialTexture(params) => {
-                        //     params
-                        //         .material
-                        //         .set_texture(&params.texture_name, params.texture.clone());
-                        // }
-                        // NormalsCommand::SetMaterialUniformParameters(params) => {
-                        //     match params.uniform {
-                        //         UniformType::Float1(uniform) => {
-                        //             params.material.set_uniform(&params.uniform_name, uniform);
-                        //         }
-                        //         UniformType::Float2(uniform) => {
-                        //             params.material.set_uniform(&params.uniform_name, uniform);
-                        //         }
-                        //         UniformType::Float3(uniform) => {
-                        //             params.material.set_uniform(&params.uniform_name, uniform);
-                        //         }
-                        //     }
-                        // },
-                        _ => unimplemented!() // some of these commands causes huge performance losses
+                        let texture = &draw_normal_parameters.texture;
+                        draw_texture_ex(
+                            texture,
+                            draw_normal_parameters.position.x,
+                            draw_normal_parameters.position.y,
+                            WHITE,
+                            draw_normal_parameters.params.clone(),
+                        );
                     }
+                    // NormalsCommand::UseMaterial(use_material_parameters) => {
+                    //     gl_use_material(&use_material_parameters.material);
+                    // }
+
+                    // NormalsCommand::Flush => unsafe {
+                    //     get_internal_gl().flush();
+                    // },
+
+                    // NormalsCommand::UseDefaultMaterial => {
+                    //     gl_use_material(&rotate_normals_material);
+                    // }
+                    // NormalsCommand::SetMaterialTexture(params) => {
+                    //     params
+                    //         .material
+                    //         .set_texture(&params.texture_name, params.texture.clone());
+                    // }
+                    // NormalsCommand::SetMaterialUniformParameters(params) => {
+                    //     match params.uniform {
+                    //         UniformType::Float1(uniform) => {
+                    //             params.material.set_uniform(&params.uniform_name, uniform);
+                    //         }
+                    //         UniformType::Float2(uniform) => {
+                    //             params.material.set_uniform(&params.uniform_name, uniform);
+                    //         }
+                    //         UniformType::Float3(uniform) => {
+                    //             params.material.set_uniform(&params.uniform_name, uniform);
+                    //         }
+                    //     }
+                    // },
+                    _ => unimplemented!() // some of these commands causes huge performance losses
                 }
             }
+
         }
 
         gl_use_default_material();
@@ -1135,26 +1088,17 @@ impl NormalsCommands {
         
         self.clear();
     }
-    pub fn add_command(&mut self, lighting_layer: u32, draw_layer: u32, command: NormalsCommand) {
-        let lighting_layer = match self.commands.get_mut(&lighting_layer) {
-            Some(lighting_layer) => lighting_layer,
-            None => {
-                self.commands.insert(lighting_layer, HashMap::new());
-
-                self.commands.get_mut(&lighting_layer).unwrap()
-            }
-        };
-
-        let draw_layer = match lighting_layer.get_mut(&draw_layer) {
+    pub fn add_command(&mut self, draw_layer: u32, command: NormalsCommand) {
+        let layer = match self.commands.get_mut(&draw_layer) {
             Some(draw_layer) => draw_layer,
             None => {
-                lighting_layer.insert(draw_layer, Vec::new());
+                self.commands.insert(draw_layer, Vec::new());
 
-                lighting_layer.get_mut(&draw_layer).unwrap()
+                self.commands.get_mut(&draw_layer).unwrap()
             }
         };
 
-        draw_layer.push(command);
+        layer.push(command);
     }
 }
 
@@ -1555,7 +1499,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            max_dissolved_pixels: 1,
+            max_dissolved_pixels: 500,
         }
     }
 }
@@ -1702,14 +1646,12 @@ impl<'a> TickContext<'a> {
 
     pub fn add_normal_map_draw_command(
         &mut self,
-        lighting_layer: u32,
         draw_layer: u32,
         normals_command: NormalsCommand,
     ) {
         match self {
             TickContext::Client(client_tick_context) => {
                 client_tick_context.normal_map_draw_commands.add_command(
-                    lighting_layer,
                     draw_layer,
                     normals_command,
                 );
@@ -1717,7 +1659,6 @@ impl<'a> TickContext<'a> {
             TickContext::Server(_server_tick_context) => unimplemented!(),
             TickContext::Editor(editor_tick_context) => {
                 editor_tick_context.normal_map_draw_commands.add_command(
-                    lighting_layer,
                     draw_layer,
                     normals_command,
                 );

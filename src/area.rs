@@ -150,9 +150,9 @@ impl Area {
             prop.draw(ctx, &mut self.space);
         }
 
-        // for background in &mut self.backgrounds {
-        //     background.draw(ctx);
-        // }
+        for background in &mut self.backgrounds {
+            background.draw(ctx);
+        }
 
         for dropped_item in &self.dropped_items {
             dropped_item.draw(ctx, &mut self.space);

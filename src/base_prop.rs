@@ -1306,9 +1306,9 @@ impl BaseProp {
 
     fn reset_normals_material(&self, ctx: &mut TickContext) {
         if let Some(_) = self.mask.as_ref() {
-            ctx.add_normal_map_draw_command(0, 0, NormalsCommand::UseDefaultMaterial);
+            ctx.add_normal_map_draw_command(0, NormalsCommand::UseDefaultMaterial);
             // need to flush so that the texture binds correctly
-            ctx.add_normal_map_draw_command(0, 0, NormalsCommand::Flush);
+            ctx.add_normal_map_draw_command(0, NormalsCommand::Flush);
         }
     }
 
@@ -1329,7 +1329,6 @@ impl BaseProp {
         };
 
         ctx.add_normal_map_draw_command(
-            0,
             0,
             DrawNormalParameters {
                 texture: texture.clone(),
@@ -1359,7 +1358,6 @@ impl BaseProp {
                 .get("materials/rotate_normals_destruction");
             ctx.add_normal_map_draw_command(
                 0,
-                0,
                 UseMaterialParameters {
                     material: material.clone(),
                 }
@@ -1367,7 +1365,6 @@ impl BaseProp {
             );
 
             ctx.add_normal_map_draw_command(
-                0,
                 0,
                 SetMaterialTextureParameters {
                     material,
