@@ -1,8 +1,7 @@
 use std::{ops::Not, path::PathBuf, str::FromStr};
 
 use interceptors_lib::{
-    button::Button, drawable::Drawable, font_loader::FontLoader,
-    texture_loader::ClientTextureLoader,
+    button::Button, font_loader::FontLoader, texture_loader::ClientTextureLoader,
 };
 use macroquad::{
     color::{GRAY, LIGHTGRAY, WHITE},
@@ -230,19 +229,5 @@ impl LayerToggleUI {
                 locked: false,
             });
         }
-    }
-
-    fn get_object_layers(drawable_objects: Vec<&dyn Drawable>) -> Vec<u32> {
-        // optimization is for losers
-
-        let mut object_layers: Vec<u32> = vec![];
-
-        for object in drawable_objects {
-            if !object_layers.contains(&object.draw_layer()) {
-                object_layers.push(object.draw_layer());
-            }
-        }
-
-        object_layers
     }
 }

@@ -269,7 +269,7 @@ impl Server {
                 NetworkPacket::SetPropVoxel(_update) => {
                     panic!();
                     // just forward it for now
-                    self.network_io.send_all_except(network_packet, client_id);
+                    // self.network_io.send_all_except(network_packet, client_id);
                 }
                 NetworkPacket::MasterUpdate(_update) => {
                     panic!("received client bound update");

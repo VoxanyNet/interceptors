@@ -1,5 +1,5 @@
 use core::f32;
-use std::{collections::HashMap, f32::consts::PI, mem::take, path::PathBuf, str::FromStr, usize};
+use std::{collections::HashMap, f32::consts::PI, mem::take, path::PathBuf, str::FromStr};
 
 use cs_utils::drain_filter;
 use glamx::{Pose2, Vec2, vec2};
@@ -17,7 +17,6 @@ use crate::{
     area::{AreaContext, AreaId},
     base_prop::{PropId, PropUpdateOwner},
     body_part::BodyPart,
-    drawable::Drawable,
     dropped_item::{DroppedItem, RemoveDroppedItemUpdate},
     get_angle_between_rapier_points,
     inventory::Inventory,
@@ -82,24 +81,24 @@ pub struct Player {
     pub ears: BodyPart,
     pub head: BodyPart,
     pub body: BodyPart,
-    max_speed: Vec2,
+    pub max_speed: Vec2,
     pub owner: Owner,
-    previous_velocity: RigidBodyVelocity<f32>,
-    ear_joint_handle: Option<ImpulseJointHandle>,
-    head_joint_handle: Option<ImpulseJointHandle>,
+    pub previous_velocity: RigidBodyVelocity<f32>,
+    pub ear_joint_handle: Option<ImpulseJointHandle>,
+    pub head_joint_handle: Option<ImpulseJointHandle>,
     pub facing: Facing,
-    cursor_pos_rapier: glamx::Vec2,
-    previous_cursor_pos: glamx::Vec2,
+    pub cursor_pos_rapier: glamx::Vec2,
+    pub previous_cursor_pos: glamx::Vec2,
     pub selected_item: usize,
     pub inventory: Inventory,
-    junk: Vec<ItemSlot>, // you can hold unlimited junk
-    last_changed_inventory_slot: web_time::Instant,
+    pub junk: Vec<ItemSlot>, // you can hold unlimited junk
+    pub last_changed_inventory_slot: web_time::Instant,
     pub previous_selected_item: usize,
-    last_dash: web_time::Instant,
-    previous_pos: Pose2,
-    last_position_update: web_time::Instant,
-    last_autofire: web_time::Instant,
-    flying: bool,
+    pub last_dash: web_time::Instant,
+    pub previous_pos: Pose2,
+    pub last_position_update: web_time::Instant,
+    pub last_autofire: web_time::Instant,
+    pub flying: bool,
     pub despawn: bool,
     pub move_right_toggle: bool,
     pub move_left_toggle: bool,
@@ -480,7 +479,6 @@ impl Player {
             100.,
             pos,
             space,
-            owner,
             textures.clone(),
             2,
             22.,
@@ -492,7 +490,6 @@ impl Player {
             100.,
             pos,
             space,
-            owner,
             textures.clone(),
             1,
             22.,
@@ -504,7 +501,6 @@ impl Player {
             1000.,
             pos,
             space,
-            owner,
             textures,
             2,
             22.,
@@ -518,16 +514,16 @@ impl Player {
             .lock_rotations(true, true);
 
         // joint the ears to the head
-        // let ear_joint = space.impulse_joint_set.insert(
-        //     head.body_handle,
-        //     ears.body_handle,
-        //     RevoluteJointBuilder::new()
-        //         .local_anchor1(vec2(0., 0.))
-        //         .local_anchor2(vec2(-40., 0.))
-        //         .contacts_enabled(false)
-        //         .build(),
-        //     true,
-        // );
+        let ear_joint = space.impulse_joint_set.insert(
+            head.body_handle,
+            ears.body_handle,
+            RevoluteJointBuilder::new()
+                .local_anchor1(vec2(0., 0.))
+                .local_anchor2(vec2(-40., 0.))
+                .contacts_enabled(false)
+                .build(),
+            true,
+        );
 
         // joint the head to the body
         let head_joint = space.impulse_joint_set.insert(
@@ -553,7 +549,7 @@ impl Player {
             body,
             owner,
             previous_velocity: RigidBodyVelocity::zero(),
-            ear_joint_handle: None,
+            ear_joint_handle: Some(ear_joint),
             head_joint_handle: Some(head_joint),
             facing: Facing::Right,
             cursor_pos_rapier: Vec2::ZERO,
@@ -1354,23 +1350,23 @@ pub struct PlayerContext<'a> {
     pub ears: &'a mut BodyPart,
     pub head: &'a mut BodyPart,
     pub body: &'a mut BodyPart,
-    max_speed: &'a mut Vec2,
+    pub max_speed: &'a mut Vec2,
     pub owner: &'a mut Owner,
-    previous_velocity: &'a mut RigidBodyVelocity<f32>,
-    head_joint_handle: &'a mut Option<ImpulseJointHandle>,
+    pub previous_velocity: &'a mut RigidBodyVelocity<f32>,
+    pub head_joint_handle: &'a mut Option<ImpulseJointHandle>,
     pub facing: &'a mut Facing,
-    cursor_pos_rapier: &'a mut glamx::Vec2,
-    previous_cursor_pos: &'a mut glamx::Vec2,
+    pub cursor_pos_rapier: &'a mut glamx::Vec2,
+    pub previous_cursor_pos: &'a mut glamx::Vec2,
     pub selected_item: &'a mut usize,
     pub inventory: &'a mut Inventory,
-    junk: &'a mut Vec<ItemSlot>, // you can hold unlimited junk
-    last_changed_inventory_slot: &'a mut web_time::Instant,
+    pub junk: &'a mut Vec<ItemSlot>, // you can hold unlimited junk
+    pub last_changed_inventory_slot: &'a mut web_time::Instant,
     pub previous_selected_item: &'a mut usize,
-    last_dash: &'a mut web_time::Instant,
-    previous_pos: &'a mut Pose2,
-    last_position_update: &'a mut web_time::Instant,
-    last_autofire: &'a mut web_time::Instant,
-    flying: &'a mut bool,
+    pub last_dash: &'a mut web_time::Instant,
+    pub previous_pos: &'a mut Pose2,
+    pub last_position_update: &'a mut web_time::Instant,
+    pub last_autofire: &'a mut web_time::Instant,
+    pub flying: &'a mut bool,
     pub despawn: &'a mut bool,
     pub move_right_toggle: &'a mut bool,
     pub move_left_toggle: &'a mut bool,

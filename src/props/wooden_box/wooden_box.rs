@@ -1,10 +1,12 @@
-use std::path::PathBuf;
+use std::{
+    path::{PathBuf},
+    str::FromStr,
+};
 
 use crate::{
-    Owner, TickContext,
+    Owner, TextureLoader, TickContext,
     area::AreaContext,
     base_prop::{BaseProp, Material, PropId},
-    drawable::Drawable,
     prop::Prop,
     prop_save::PropSave,
     space::Space,
@@ -13,17 +15,50 @@ use crate::{
 };
 use delegate::delegate;
 use macroquad::math::Rect;
-use rapier2d::prelude::{ColliderHandle, RigidBodyHandle};
+use rapier2d::{
+    dynamics::RigidBodyType,
+    prelude::{ColliderHandle, RigidBodyHandle},
+};
 
 pub struct WoodenBox {
     pub base_prop: BaseProp,
+}
+
+impl WoodenBox {
+    pub fn new(
+        pos: glamx::Pose2,
+        space: &mut Space,
+        owner: Owner,
+        textures: TextureLoader,
+    ) -> Self {
+        Self {
+            base_prop: BaseProp::new(
+                RigidBodyType::Dynamic,
+                pos,
+                None,
+                None,
+                PathBuf::from_str("assets/box2.png").unwrap(),
+                Material::Wood,
+                Some(owner),
+                "Crate".to_string(),
+                0,
+                5.,
+                2.,
+                None,
+                None,
+                true,
+                space,
+                textures,
+            ),
+        }
+    }
 }
 
 impl Prop for WoodenBox {
     delegate! {
         to self.base_prop {
             fn layer(&self) -> u32;
-            fn draw(&mut self, ctx: &mut TickContext, space: &mut Space);
+            
             fn set_name(&mut self, name: &str);
             fn set_material(&mut self, new_material: Material);
             fn name(&self) -> String;
@@ -56,5 +91,10 @@ impl Prop for WoodenBox {
             fn update_menu(&mut self, space: &mut Space, camera_rect: &Rect, selected: bool, textures: &ClientTextureLoader);
             fn set_mass(&self, space: &mut Space, new_mass: f32);
         }
+    }
+
+    fn draw(&mut self, ctx: &mut TickContext, space: &mut Space) {
+        
+        self.base_prop.draw(ctx, space);
     }
 }

@@ -2,7 +2,6 @@ use std::{
     fs::{self, read_to_string},
     path::PathBuf,
     process::exit,
-    time::Duration,
 };
 
 use glamx::{Pose2, Vec2, vec2};
@@ -11,17 +10,15 @@ use interceptors_lib::{
     area::{Area, AreaSave},
     clip::Clip,
     decoration::Decoration,
-    drawable::Drawable,
     dropped_item::DroppedItem,
     editor_context_menu::EditorContextMenu,
     font_loader::FontLoader,
-    items::{Item, prop::prop_item::SimplePropItem},
+    items::prop::prop_item::SimplePropItem,
     load_assets, macroquad_to_rapier,
     material_loader::MaterialLoader,
     mouse_world_pos, rapier_mouse_world_pos, rapier_to_macroquad,
     selectable_object_id::{SelectableObject, SelectableObjectId},
     texture_loader::ClientTextureLoader,
-    weapons::Weapon,
 };
 use log::info;
 use macroquad::{
@@ -57,10 +54,8 @@ pub struct AreaEditor {
     cursor: macroquad::math::Vec2,
     clip_point_1: Option<Vec2>,
     clip_point_2: Option<Vec2>,
-    last_cursor_move: web_time::Instant,
     prefab_data: Prefabs,
     fonts: FontLoader,
-    start: web_time::Instant,
     selected_objects: Vec<SelectableObjectId>,
     ui: EditorModeSelectUI,
     layer_toggle_ui: LayerToggleUI,
@@ -71,9 +66,7 @@ pub struct AreaEditor {
     dragging_object: bool,
     simulate_space: bool,
     undo_checkpoints: Vec<AreaSave>,
-    last_checkpoint_save: web_time::Instant,
     last_undo: web_time::Instant,
-    last_area_save: AreaSave,
     current_area_path: PathBuf,
     material_loader: MaterialLoader,
     draw_commands: DrawCommands,
@@ -496,10 +489,8 @@ impl AreaEditor {
             clip_point_1: None,
             clip_point_2: None,
             previous_cursor: macroquad::math::Vec2::ZERO,
-            last_cursor_move: web_time::Instant::now(),
             prefab_data: assets.prefabs,
             fonts: assets.fonts,
-            start: web_time::Instant::now(),
             selected_objects: Vec::new(),
             ui: EditorModeSelectUI::new(),
             input_context: EditorInputContext::World,
@@ -510,9 +501,7 @@ impl AreaEditor {
             simulate_space: false,
             layer_toggle_ui: LayerToggleUI::new(),
             undo_checkpoints: vec![area_save.clone()],
-            last_checkpoint_save: web_time::Instant::now() - Duration::from_secs(50),
             last_undo: web_time::Instant::now(),
-            last_area_save: area_save,
             current_area_path: PathBuf::from(area_path),
             material_loader: assets.material_loader,
             draw_commands: DrawCommands::new(),
@@ -819,7 +808,7 @@ impl AreaEditor {
                 None,
                 &self.fonts,
                 &self.material_loader,
-                false
+                false,
             )
             .await;
         self.draw_commands.clear();
@@ -862,7 +851,7 @@ impl AreaEditor {
                 Some(&camera),
                 &self.fonts,
                 &self.material_loader,
-                true
+                true,
             )
             .await;
 

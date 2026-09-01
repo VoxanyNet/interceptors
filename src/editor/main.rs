@@ -35,10 +35,6 @@ pub fn list_dir_entries<P: AsRef<Path>>(path: P) -> std::io::Result<Vec<String>>
     Ok(entries)
 }
 
-fn round_to_nearest_50(n: f32) -> f32 {
-    (n / 50.0).round() * 50.0
-}
-
 fn window_conf() -> Conf {
     let platform = Platform::default();
 

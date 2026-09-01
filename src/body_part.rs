@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use rapier2d::prelude::{ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle};
 
-use crate::{Owner, TextureLoader, TickContext, draw_texture_onto_physics_body, space::Space};
+use crate::{TextureLoader, TickContext, draw_texture_onto_physics_body, space::Space};
 
 #[derive(Debug, Clone)]
 pub struct BodyPart {
@@ -10,8 +10,6 @@ pub struct BodyPart {
     pub body_handle: RigidBodyHandle,
     sprite_path: PathBuf,
     pub layer: u32,
-    scale: u16,
-    owner: Owner,
 }
 
 impl BodyPart {
@@ -28,11 +26,10 @@ impl BodyPart {
 
     pub fn new(
         sprite_path: PathBuf,
-        scale: u16,
+        scale: u32,
         mass: f32,
         pos: glamx::Pose2,
         space: &mut Space,
-        owner: Owner,
         textures: TextureLoader,
         layer: u32,
         x_size: f32,
@@ -61,8 +58,6 @@ impl BodyPart {
             collider_handle,
             body_handle: rigid_body_handle,
             sprite_path: sprite_path,
-            scale,
-            owner,
             layer,
         }
     }

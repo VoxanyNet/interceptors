@@ -132,7 +132,7 @@ impl MaterialLoader {
 
 #[derive(Clone)]
 // all the data we need to load a material
-struct MaterialDefinition {
+pub struct MaterialDefinition {
     vertex: String,
     fragment: String,
     meta: MaterialMeta,

@@ -12,7 +12,7 @@ use crate::{
 // but its worth it because there is less to maintain and update when the base prop changes
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct WoodenBoxSave {
-    base_prop_save: BasePropSave,
+    pub base_prop_save: BasePropSave,
 }
 
 #[typetag::serde]

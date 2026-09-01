@@ -19,7 +19,6 @@ use crate::{
     area::{AreaContext, AreaId},
     body_part::BodyPart,
     collider_groups::{BODY_PART_GROUP, DETACHED_BODY_PART_GROUP},
-    drawable::Drawable,
     get_angle_between_rapier_points,
     items::{Item, item_save::ItemSave},
     player::{Facing, Player, PlayerId},
@@ -322,7 +321,6 @@ impl Enemy {
             100.,
             position,
             space,
-            owner.clone(),
             textures.clone(),
             2,
             30.,
@@ -334,7 +332,6 @@ impl Enemy {
             1000.,
             position,
             space,
-            owner.clone(),
             textures.clone(),
             2,
             22.,
@@ -767,9 +764,9 @@ impl Enemy {
 
             let distance = (player_body.translation() - enemy_body.translation()).length();
 
-            if let Some(mut lowest_distance) = lowest_distance {
-                if distance < lowest_distance {
-                    lowest_distance = distance;
+            if let Some(lowest_distance) = lowest_distance.as_mut() {
+                if distance < *lowest_distance {
+                    *lowest_distance = distance;
 
                     lowest_distance_player = Some(player.id);
                 }

@@ -22,7 +22,6 @@ pub struct DissolvedPixel {
     pub body: RigidBodyHandle,
     pub collider: ColliderHandle,
     color: Color,
-    size: f32,
     spawned: web_time::Instant,
     pub despawn: bool,
 }
@@ -80,7 +79,7 @@ impl DissolvedPixel {
 
         let rigid_body = space.rigid_body_set.insert(
             RigidBodyBuilder::dynamic()
-                .position(pos)
+                .pose(pos)
                 .angvel(velocity.angvel)
                 .linvel(velocity.linvel),
         );
@@ -95,7 +94,6 @@ impl DissolvedPixel {
             body: rigid_body,
             collider,
             color,
-            size,
             spawned: web_time::Instant::now(),
             despawn: false,
         }

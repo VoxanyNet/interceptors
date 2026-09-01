@@ -1,14 +1,19 @@
 use interceptors_lib::load_assets;
 use macroquad::{
     input::show_mouse,
-    miniquad::conf::{Icon, Platform},
+    miniquad::{
+        conf::{Icon, Platform},
+        window::request_quit,
+    },
     prelude::ImageFormat,
     texture::Image,
     window::Conf,
 };
-use wasm_logger::Config;
 
-use crate::client::Client;
+use crate::{
+    client::Client,
+    main_menu::{MainMenu, MainMenuResult},
+};
 
 mod client;
 mod main_menu;
@@ -95,22 +100,22 @@ async fn main() {
     }
 
     let assets = load_assets().await;
-    //let mut main_menu = MainMenu::new(assets.clone()).await;
+    let mut main_menu = MainMenu::new(assets.clone()).await;
 
     show_mouse(false);
 
-    let mut client = Client::connect(assets).await;
+    let mut client = Client::connect(assets.clone()).await;
 
     client.run().await;
 
-    // match main_menu.run().await {
-    //     MainMenuResult::Quit => {
-    //         request_quit();
-    //     },
-    //     MainMenuResult::Connect => {
-    //         let mut client = Client::connect(assets).await;
+    match main_menu.run().await {
+        MainMenuResult::Quit => {
+            request_quit();
+        }
+        MainMenuResult::Connect => {
+            let mut client = Client::connect(assets.clone()).await;
 
-    //         client.run().await;
-    //     },
-    // }
+            client.run().await;
+        }
+    }
 }

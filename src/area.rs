@@ -1,10 +1,7 @@
 use std::{collections::HashMap, path::PathBuf, str::FromStr};
 
-use glamx::{Pose2, Vec2, vec2};
-use macroquad::{
-    color::WHITE,
-    input::{KeyCode, is_key_down, is_key_released},
-};
+use glamx::{Pose2, Vec2};
+use macroquad::input::{KeyCode, is_key_down, is_key_released};
 use noise::{NoiseFn, Perlin};
 use serde::{Deserialize, Serialize};
 
@@ -12,20 +9,19 @@ use crate::{
     ClientId, ClientTickContext, Light, Owner, Prefabs, SwapIter, TextureLoader, TickContext,
     ambiance::{Ambiance, AmbianceSave},
     background::{Background, BackgroundSave},
-    base_prop::{BaseProp, NewProp, PropId},
-    base_prop_save::BasePropSave,
+    base_prop::{NewProp, PropId},
     bullet_trail::BulletTrail,
     clip::{Clip, ClipSave},
     compound_test::CompoundTest,
     computer::Computer,
     decoration::{Decoration, DecorationSave},
     dissolved_pixel::DissolvedPixel,
-    drawable::Drawable,
     dropped_item::{DroppedItem, DroppedItemSave},
     enemy::{Enemy, EnemySave, NewEnemyUpdate},
     player::{Facing, NewPlayer, Player, PlayerSave},
     prop::Prop,
     prop_save::PropSave,
+    props::wooden_box::wooden_box::WoodenBox,
     rapier_mouse_world_pos,
     selectable_object_id::{SelectableObject, SelectableObjectId},
     sound_loader::SoundLoader,
@@ -37,12 +33,6 @@ use crate::{
         bullet_impact_data::BulletImpactData, smg::weapon::SMG, weapon::weapon::WeaponOwner,
     },
 };
-
-macro_rules! test {
-    ($s:ident) => {
-        println!("hello world!")
-    };
-}
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
 pub struct AreaId {
@@ -116,9 +106,9 @@ impl Area {
             return;
         };
 
+        self.debug_spawn_prop(ctx);
         self.start_ambiance(ctx.sounds);
         self.spawn_player_if_not_in_game(ctx);
-        self.debug_spawn_prop(ctx);
         self.debug_spawn_enemy(ctx);
         self.tick_computer(ctx);
     }
@@ -581,27 +571,19 @@ impl Area {
 
     pub fn debug_spawn_prop(&mut self, ctx: &mut ClientTickContext) {
         if is_key_released(KeyCode::E) || is_key_down(KeyCode::T) {
-            let prefab_save: BasePropSave = serde_json::from_str(
-                &ctx.prefabs
-                    .get_prefab_data("prefabs\\generic_physics_props\\box2.json"),
-            )
-            .unwrap();
-
-            let mut new_prop =
-                BaseProp::from_save(prefab_save, &mut self.space, ctx.textures.into());
-
-            new_prop.owner = Some(Owner::ClientId(*ctx.client_id));
-
             let mouse_pos = rapier_mouse_world_pos(&ctx.camera_rect);
+            let spawn_pos = Pose2::new(mouse_pos, 0.);
 
-            new_prop.set_pos(
-                Pose2::new(vec2(mouse_pos.x, mouse_pos.y), 0.),
+            let new_prop = WoodenBox::new(
+                spawn_pos,
                 &mut self.space,
+                Owner::ClientId(*ctx.client_id),
+                TextureLoader::Client(ctx.textures),
             );
 
             ctx.network_io
                 .send_network_packet(NetworkPacket::NewProp(NewProp {
-                    prop: new_prop.inner_save(&mut self.space).into(),
+                    prop: new_prop.save(&mut self.space),
                     area_id: self.id,
                 }));
 
@@ -825,7 +807,7 @@ impl Area {
 
     fn handle_player_bullet_impacts(
         &mut self,
-        ctx: &mut TickContext,
+        _ctx: &mut TickContext,
         bullet_impact_queue: &Vec<BulletImpactData>,
     ) {
         for player in &mut self.players {
@@ -1035,7 +1017,6 @@ impl Area {
 
         let computer = match save.computer_pos {
             Some(computer_pos) => Some(Computer::new(
-                prefabs,
                 &mut space,
                 computer_pos,
                 textures.clone(),

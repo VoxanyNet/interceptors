@@ -1,4 +1,3 @@
-use interceptors_lib::player::Facing;
 use interceptors_lib::{
     DrawRectangleParameters, TickContext,
     area::Area,
@@ -7,7 +6,7 @@ use interceptors_lib::{
         Item,
         prop::prop_item::SimplePropItem::{self},
     },
-    player::PlayerId,
+    player::{Facing, PlayerId},
     weapons::{smg::weapon::SMG, weapon::weapon::WeaponOwner},
 };
 use macroquad::{

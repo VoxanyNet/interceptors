@@ -1,6 +1,6 @@
 use interceptors_lib::{
-    Assets, ambiance::Ambiance, button::Button, font_loader::FontLoader, load_assets,
-    macroquad_to_rapier, sound_loader::SoundLoader, texture_loader::ClientTextureLoader,
+    Assets, ambiance::Ambiance, button::Button, font_loader::FontLoader, sound_loader::SoundLoader,
+    texture_loader::ClientTextureLoader,
 };
 use macroquad::{
     audio::{PlaySoundParams, Sound, play_sound, stop_sound},
@@ -10,7 +10,7 @@ use macroquad::{
     math::{Rect, Vec2, vec2},
     prelude::{Material, ShaderSource, gl_use_default_material, gl_use_material, load_material},
     rand::RandomRange,
-    text::{TextParams, draw_text, draw_text_ex},
+    text::{TextParams, draw_text_ex},
     texture::{DrawTextureParams, RenderTarget, draw_texture_ex, render_target},
     window::{clear_background, next_frame, screen_height, screen_width},
 };
@@ -27,34 +27,10 @@ pub struct MainMenu {
     ui: MainMenuUI,
     ambiance: Vec<Ambiance>,
     played_radio_chatter: bool,
-    start: web_time::Instant,
     sounds: Vec<Sound>,
 }
 
 impl MainMenu {
-    pub fn draw_coords(&self, cursor: Vec2) {
-        let rapier_coords = macroquad_to_rapier(&cursor);
-
-        draw_text(
-            &format!("{:?}", cursor),
-            0.,
-            screen_height() - 20.,
-            24.,
-            WHITE,
-        );
-        draw_text(
-            &format!("{:?}", rapier_coords),
-            0.,
-            screen_height() - 40.,
-            24.,
-            WHITE,
-        );
-    }
-
-    async fn reload_textures(&mut self) {
-        self.textures = load_assets().await.textures
-    }
-
     fn draw_cursor(textures: &ClientTextureLoader) {
         let cursor_pos: Vec2 = mouse_position().into();
 
@@ -178,7 +154,6 @@ impl MainMenu {
             ui,
             ambiance,
             played_radio_chatter: false,
-            start: web_time::Instant::now(),
             sounds: Vec::new(),
         };
 
@@ -214,7 +189,7 @@ impl MainMenu {
             return Some(MainMenuResult::Quit);
         }
         self.start_ambiance();
-        //self.play_radio_chatter();
+        self.play_radio_chatter();
         self.update_window_size();
 
         None

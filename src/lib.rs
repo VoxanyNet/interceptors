@@ -4,7 +4,6 @@ use std::{
     fmt::Debug,
     fs::read_to_string,
     net::{TcpListener, TcpStream},
-    ops::Add,
     path::PathBuf,
     process::exit,
     str::FromStr,
@@ -15,7 +14,15 @@ use ewebsock::{WsReceiver, WsSender};
 use glamx::Vec3;
 use include_dir::{Dir, include_dir};
 use macroquad::{
-    camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, Color, WHITE}, input::{KeyCode, is_key_down, is_key_released, mouse_position}, math::{Rect, Vec2, Vec4, vec2}, prelude::{Material, gl_use_default_material, gl_use_material, glam}, shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex}, text::{Font, TextParams, draw_text_ex}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex, render_target}, window::{clear_background, get_internal_gl},
+    camera::{Camera2D, set_camera, set_default_camera},
+    color::{BLACK, Color, WHITE},
+    input::{KeyCode, is_key_down, is_key_released, mouse_position},
+    math::{Rect, Vec2, Vec4, vec2},
+    prelude::{Material, gl_use_default_material, gl_use_material, glam},
+    shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex},
+    text::{Font, TextParams, draw_text_ex},
+    texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex},
+    window::{clear_background, get_internal_gl},
 };
 use rapier2d::{
     parry::query::Ray,
@@ -55,7 +62,6 @@ pub mod dropped_item;
 pub mod enemy;
 pub mod font_loader;
 pub mod inventory;
-pub mod junk;
 pub mod machine_gun;
 pub mod phone;
 pub mod player;
@@ -73,11 +79,9 @@ pub mod connection;
 pub mod dissolved_pixel;
 pub mod drawable;
 pub mod editor_context_menu;
-pub mod fragment;
 pub mod items;
 pub mod material_loader;
 pub mod prop;
-pub mod prop_fragment;
 pub mod prop_save;
 pub mod props;
 pub mod selectable_object_id;
@@ -85,159 +89,7 @@ pub mod server_texture_loader;
 pub mod tile;
 pub mod weapons;
 
-const DEFAULT_VERTEX_SHADER: &'static str = "#version 100
-precision highp float;
-
-attribute vec3 position;
-attribute vec2 texcoord;
-attribute vec4 color0;
-
-varying vec2 uv;
-varying vec4 vColor;
-varying vec2 vTexCoord;
-
-uniform mat4 Model;
-uniform mat4 Projection;
-
-void main() {
-    gl_Position = Projection * Model * vec4(position, 1);
-    vColor = color0;
-    uv = texcoord;
-    vTexCoord = texcoord;
-}
-";
-
-const NORMAL_MAP_VERTEX_SHADER: &'static str = "#version 100
-precision lowp float;
-
-attribute vec3 position;
-attribute vec2 texcoord;
-attribute vec4 color0;
-
-varying vec2 uv;
-varying vec4 vColor;
-varying vec2 vTexCoord;
-
-uniform mat4 Model;
-uniform mat4 Projection;
-
-void main() {
-    gl_Position = Projection * Model * vec4(position, 1);
-    vColor = color0;
-    uv = texcoord;
-    vTexCoord = texcoord;
-}
-";
-
-const NORMAL_MAP_FRAGMENT_SHADER: &'static str = "#version 100
-
-precision lowp float;
-
-//attributes from vertex shader
-varying vec4 vColor;
-varying vec2 vTexCoord;
-
-//our texture samplers
-uniform sampler2D Texture;   //diffuse map
-uniform sampler2D u_normals;   //normal map
-
-//values used for shading algorithm...
-uniform vec2 Resolution;      //resolution of screen
-uniform vec3 LightPos;        //light position, normalized
-uniform vec4 LightColor;      //light RGBA -- alpha is intensity
-uniform vec4 AmbientColor;    //ambient RGBA -- alpha is intensity 
-uniform vec3 Falloff;         //attenuation coefficients
-uniform float Radius; 
-
-void main() {
-	//RGBA of our diffuse color
-	vec4 DiffuseColor = texture2D(Texture, vTexCoord);
-
-    // if (DiffuseColor.a < 1.) {
-    //     discard;
-
-    //     return;
-    // }
-	
-	//RGB of our normal map
-	vec3 NormalMap = texture2D(u_normals, vTexCoord).rgb;
-	
-	//The delta position of light
-	vec3 LightDir = vec3(LightPos.xy - (gl_FragCoord.xy / Resolution.xy), LightPos.z);
-	
-	//Correct for aspect ratio
-	LightDir.x *= Resolution.x / Resolution.y;
-	
-	//Determine distance (used for attenuation) BEFORE we normalize our LightDir
-	float D = length(LightDir);
-	
-	//normalize our vectors
-	vec3 N = normalize(NormalMap * 2.0 - 1.0);
-    N.g *= -1.0;
-
-	vec3 L = normalize(LightDir);
-	
-	//Pre-multiply light color with intensity
-	//Then perform N dot L to determine our diffuse term
-	vec3 Diffuse = (LightColor.rgb * LightColor.a) * max(dot(N, L), 0.0);
-
-	//pre-multiply ambient color with intensity
-	vec3 Ambient = AmbientColor.rgb * AmbientColor.a;
-	
-	//calculate attenuation
-    // CHANGED
-    float Attenuation = clamp(1.0 - D*D /(Radius * Radius), 0.0, 1.0);
-    Attenuation *= Attenuation;
-	//float Attenuation = 1.0 / ( Falloff.x + (Falloff.y*D) + (Falloff.z*D*D) );
-	
-	//the calculation which brings it all together
-    // CHANGED
-	//vec3 Intensity = Ambient + Diffuse * Attenuation;
-    vec3 Intensity = Diffuse * Attenuation;
-	vec3 FinalColor = DiffuseColor.rgb * Intensity;
-    
-	gl_FragColor = vColor * vec4(FinalColor, DiffuseColor.a);
-}
-";
-
-const ROTATE_NORMAL_FRAGMENT_SHADER: &'static str = "#version 100
-precision lowp float;
-
-
-varying vec2 uv;
-uniform sampler2D Texture;
-uniform float rotation;
-
-void main() {
-    
-    vec4 normal_raw = texture2D(Texture, uv);
-    vec3 normal = normal_raw.rgb;
-
-    if (normal_raw.a == 0.) {
-        discard;
-        return;
-    }
-
-    normal = normal * 2.0 - 1.0;
-
-    float c = cos(rotation);
-    float s = sin(rotation);
-
-    mat2 rot = mat2(
-        c, -s,
-        s, c
-    );
-
-    normal.xy = rot * normal.xy;
-
-    normal = normalize(normal);
-
-    normal = normal * 0.5 + 0.5;
-
-    gl_FragColor = vec4(normal, 1.0);
-}
-";
-
+#[allow(dead_code)]
 fn draw_rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32, color: Color) {
     let r = r.min(w * 0.5).min(h * 0.5);
 
@@ -1002,12 +854,11 @@ impl NormalsCommands {
     /// Resets to default camera upon completion
     pub fn render(
         &mut self,
-        textures: &ClientTextureLoader,
+        _textures: &ClientTextureLoader,
         normals_render_targets: &RenderTarget,
         // normals need to line up with the diffuse camera
         diffuse_camera_rect: Rect,
         materials: &MaterialLoader,
-        
     ) {
         let mut layers: Vec<u32> = self.commands.keys().cloned().collect();
 
@@ -1022,7 +873,6 @@ impl NormalsCommands {
         gl_use_material(&rotate_normals_material);
 
         for layer in layers {
-
             set_camera(&camera);
 
             clear_background(Color::new(0.5, 0.5, 1., 1.));
@@ -1076,16 +926,15 @@ impl NormalsCommands {
                     //         }
                     //     }
                     // },
-                    _ => unimplemented!() // some of these commands causes huge performance losses
+                    _ => unimplemented!(), // some of these commands causes huge performance losses
                 }
             }
-
         }
 
         gl_use_default_material();
 
         set_default_camera();
-        
+
         self.clear();
     }
     pub fn add_command(&mut self, draw_layer: u32, command: NormalsCommand) {
@@ -1119,23 +968,14 @@ pub struct DrawNormalParameters {
     pub params: DrawTextureParams,
 }
 
-#[derive(Debug, From)]
-pub struct DrawLightParameters {
-    position: Vec2,
-    color: Color,
-    radius: f32,
-}
-
 pub struct DrawCommands {
     commands: HashMap<u32, Vec<DrawCommand>>,
-    current_material: Option<PathBuf>, // store the currently active material so we can switch back to it
 }
 
 impl DrawCommands {
     pub fn new() -> Self {
         Self {
             commands: HashMap::new(),
-            current_material: None,
         }
     }
 
@@ -1183,12 +1023,7 @@ impl DrawCommands {
         fonts: &FontLoader,
         _materials: &MaterialLoader,
         clear: bool, // your not a real coder!!!!
-
-        
     ) {
-
-        
-
         if let Some(default_camera) = default_camera {
             set_camera(default_camera);
         }
@@ -1651,17 +1486,15 @@ impl<'a> TickContext<'a> {
     ) {
         match self {
             TickContext::Client(client_tick_context) => {
-                client_tick_context.normal_map_draw_commands.add_command(
-                    draw_layer,
-                    normals_command,
-                );
+                client_tick_context
+                    .normal_map_draw_commands
+                    .add_command(draw_layer, normals_command);
             }
             TickContext::Server(_server_tick_context) => unimplemented!(),
             TickContext::Editor(editor_tick_context) => {
-                editor_tick_context.normal_map_draw_commands.add_command(
-                    draw_layer,
-                    normals_command,
-                );
+                editor_tick_context
+                    .normal_map_draw_commands
+                    .add_command(draw_layer, normals_command);
             }
         }
     }
@@ -1694,7 +1527,7 @@ impl<'a> TickContext<'a> {
         match self {
             TickContext::Client(client_tick_context) => client_tick_context.graphics_config,
             TickContext::Server(server_tick_context) => server_tick_context.config,
-            TickContext::Editor(editor_tick_context) => unimplemented!(),
+            TickContext::Editor(_editor_tick_context) => unimplemented!(),
         }
     }
 
@@ -1718,13 +1551,6 @@ impl<'a> TickContext<'a> {
             TickContext::Editor(_) => todo!(),
         }
     }
-}
-
-fn round_to_nearest(x: i32, n: i32) -> i32 {
-    if n == 0 {
-        return x; // avoid division by zero
-    }
-    ((x + n / 2) / n) * n
 }
 
 #[derive(Clone)]

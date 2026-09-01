@@ -35,7 +35,6 @@ pub struct DroppedItem {
     collider: ColliderHandle,
     pub id: DroppedItemId,
     pub size: glamx::Vec2,
-    previous_velocity: RigidBodyVelocity<f32>,
     pub despawn: bool,
     pub layer: u32,
 }
@@ -74,7 +73,7 @@ impl DroppedItem {
 
         let rigid_body = space.rigid_body_set.insert(
             RigidBodyBuilder::dynamic()
-                .position(save.pos)
+                .pose(save.pos)
                 .linvel(save.velocity.linvel)
                 .angvel(save.velocity.angvel),
         );
@@ -90,7 +89,6 @@ impl DroppedItem {
             body: rigid_body,
             collider,
             id: save.id,
-            previous_velocity: RigidBodyVelocity::zero(),
             size: save.size,
             despawn: false,
             layer: save.layer,
@@ -148,7 +146,6 @@ impl DroppedItem {
             collider,
             layer,
             id: DroppedItemId::new(),
-            previous_velocity: RigidBodyVelocity::zero(),
             size: glamx::Vec2::new(preview_size.x, preview_size.y),
             despawn: false,
         }

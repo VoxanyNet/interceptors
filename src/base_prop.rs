@@ -1,11 +1,9 @@
-use std::{collections::HashSet, fs::read_to_string, path::PathBuf};
+use std::{collections::HashSet, path::PathBuf};
 
 use crate::{
-    ClearBackgroundParameters, ClientTickContext,
-    DrawCommand::{self, Flush, ResetToDefaultCamera},
-    DrawNormalParameters, DrawRectangleParameters, DrawTextureDirectParameters,
-    DrawTextureParameters, NormalsCommand, Owner, Prefabs, SetCameraParameters,
-    SetMaterialTextureParameters, TextureLoader, TickContext, UseMaterialParameters,
+    ClientTickContext,
+    DrawCommand::{self},
+    DrawNormalParameters, DrawTextureDirectParameters, Owner, Prefabs, TextureLoader, TickContext,
     area::{AreaContext, AreaId},
     base_prop_save::BasePropSave,
     dissolved_pixel::DissolvedPixel,
@@ -23,16 +21,15 @@ use crate::{
     weapons::bullet_impact_data::BulletImpactData,
 };
 use glamx::{IVec2, Pose2, Rot2, vec2};
-use image::{GenericImageView, Pixel};
+use image::GenericImageView;
 use macroquad::{
-    color::{BLACK, Color, RED, WHITE}, math::{Rect, Vec2}, text, texture::{DrawTextureParams, FilterMode::Nearest, Image, RenderTarget, Texture2D, render_target}, ui::Drag::No,
+    color::{BLACK, Color, WHITE},
+    math::{Rect, Vec2},
+    texture::{DrawTextureParams, FilterMode::Nearest, RenderTarget, Texture2D},
 };
-use rapier2d::{
-    prelude::{
-        ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType,
-        RigidBodyVelocity, SharedShape, VoxelData,
-    },
-    utils::RotationOps,
+use rapier2d::prelude::{
+    ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType,
+    RigidBodyVelocity, SharedShape, VoxelData,
 };
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIter};
@@ -145,16 +142,10 @@ impl Prop for BaseProp {
         let size = Vec2::new(texture.width() * self.scale, texture.height() * self.scale);
         let pivot = Vec2::new(size.x, size.y);
         let rotation = body.rotation().angle() * -1.;
-
-        //self.draw_mask(ctx);
-        //self.use_destruction_material(ctx);
+        
         self.update_destruction(ctx);
         self.draw_prop_diffuse_texture(ctx, macroquad_pos, size, pivot, rotation);
         self.draw_normals(ctx, macroquad_pos, size, pivot, rotation);
-        //self.use_normals_destruction_rotate_material(ctx);
-        //self.draw_normals(ctx, macroquad_pos, size, pivot, rotation);
-        //self.reset_normals_material(ctx);
-        //self.reset_diffuse_draw_material(ctx);
     }
 
     fn set_name(&mut self, name: &str) {
@@ -297,6 +288,220 @@ impl PartialEq for BaseProp {
 }
 
 impl BaseProp {
+    pub fn new(
+        body_type: RigidBodyType,
+        position: glamx::Pose2,
+        existing_voxels: Option<Vec<IVec2>>,
+        id: Option<PropId>,
+        sprite_path: PathBuf,
+        material: Material,
+        owner: Option<Owner>,
+        name: String,
+        layer: u32,
+        mass: f32,
+        scale: f32,
+        removed_voxels: Option<Vec<IVec2>>,
+        lifespan: Option<web_time::Duration>,
+        sync_physics: bool,
+        space: &mut Space,
+        textures: TextureLoader,
+    ) -> Self {
+        let body_builder = match body_type {
+            RigidBodyType::Dynamic => RigidBodyBuilder::dynamic(),
+            RigidBodyType::Fixed => RigidBodyBuilder::fixed(),
+            RigidBodyType::KinematicPositionBased => RigidBodyBuilder::kinematic_position_based(),
+            RigidBodyType::KinematicVelocityBased => RigidBodyBuilder::kinematic_velocity_based(),
+        };
+
+        let body = space.rigid_body_set.insert(body_builder.pose(position));
+
+        let voxels_modified = existing_voxels.is_some();
+
+        let voxels = match existing_voxels {
+            Some(voxels) => voxels,
+            None => {
+                // determine voxels using texture
+                // different method for client / server textures
+                match textures {
+                    TextureLoader::Client(client_texture_loader) => {
+                        let image = client_texture_loader.get(&sprite_path).get_texture_data();
+
+                        let max_voxel_y = ((image.height() * scale as usize) as i32 / 8) - 1;
+
+                        let mut voxels: Vec<IVec2> = Vec::new();
+
+                        for scaled_x in (0..(image.width() * scale as usize) as u32).step_by(8) {
+                            for scaled_y in (0..(image.height() * scale as usize) as u32).step_by(8)
+                            {
+                                // create an average of the 8x8 neighborhood
+                                // start with bottom left
+
+                                let mut pixel_count = 1;
+
+                                let mut color = BLACK;
+                                color.a = 0.;
+
+                                for x_offset in 0..8 {
+                                    for y_offset in 0..8 {
+                                        if scaled_x + x_offset
+                                            >= (image.width() * scale as usize) as u32
+                                        {
+                                            continue;
+                                        }
+
+                                        if scaled_y + y_offset
+                                            >= (image.height() * scale as usize) as u32
+                                        {
+                                            continue;
+                                        }
+
+                                        // we need to divide by the scale to get the closest ACTUAL pixel.
+                                        let pixel = image.get_pixel(
+                                            (scaled_x + x_offset) / scale as u32,
+                                            (scaled_y + y_offset) / scale as u32,
+                                        );
+
+                                        color.r += pixel.r;
+                                        color.g += pixel.g;
+                                        color.b += pixel.b;
+                                        color.a += pixel.a;
+
+                                        pixel_count += 1;
+                                    }
+                                }
+
+                                color.r /= pixel_count as f32;
+                                color.g /= pixel_count as f32;
+                                color.b /= pixel_count as f32;
+
+                                if color.a > 0. {
+                                    let voxel_x = scaled_x as i32 / 8;
+                                    let current_voxel_y = scaled_y as i32 / 8;
+
+                                    let flipped_y = max_voxel_y - current_voxel_y;
+
+                                    voxels.push(IVec2::new(voxel_x, flipped_y));
+                                } else {
+                                }
+                            }
+                        }
+
+                        voxels
+                    }
+                    TextureLoader::Server(server_texture_loader) => {
+                        let mut voxels: Vec<IVec2> = Vec::new();
+
+                        let image = server_texture_loader.get(&sprite_path);
+                        let max_voxel_y = ((image.height() * scale as u32) as i32 / 8) - 1;
+
+                        for scaled_x in (0..(image.width() * scale as u32) as u32).step_by(8) {
+                            for scaled_y in (0..(image.height() * scale as u32) as u32).step_by(8) {
+                                // create an average of the 8x8 neighborhood
+                                // start with bottom left
+
+                                let mut pixel_count = 1;
+
+                                let mut color = BLACK;
+                                color.a = 0.;
+
+                                for x_offset in 0..8 {
+                                    for y_offset in 0..8 {
+                                        if scaled_x + x_offset
+                                            >= (image.width() * scale as u32) as u32
+                                        {
+                                            continue;
+                                        }
+
+                                        if scaled_y + y_offset
+                                            >= (image.height() * scale as u32) as u32
+                                        {
+                                            continue;
+                                        }
+
+                                        // we need to divide by the scale to get the closest ACTUAL pixel.
+                                        let pixel = image.get_pixel(
+                                            (scaled_x + x_offset) / scale as u32,
+                                            (scaled_y + y_offset) / scale as u32,
+                                        );
+
+                                        color.r += pixel[0] as f32 / 255.;
+                                        color.g += pixel[1] as f32 / 255.;
+                                        color.b += pixel[2] as f32 / 255.;
+                                        color.a += pixel[3] as f32 / 255.;
+
+                                        pixel_count += 1;
+                                    }
+                                }
+
+                                color.r /= pixel_count as f32;
+                                color.g /= pixel_count as f32;
+                                color.b /= pixel_count as f32;
+                                //color.a /= pixel_count as f32;
+
+                                if color.a > 0. {
+                                    let voxel_x = scaled_x as i32 / 8;
+                                    let current_voxel_y = scaled_y as i32 / 8;
+
+                                    let flipped_y = max_voxel_y - current_voxel_y;
+
+                                    voxels.push(IVec2::new(voxel_x, flipped_y));
+                                } else {
+                                }
+                            }
+                        }
+
+                        voxels
+                    }
+                }
+            }
+        };
+
+        let collider_handle = space.collider_set.insert_with_parent(
+            ColliderBuilder::voxels(glamx::Vec2::new(8., 8.), &voxels).mass(mass),
+            body,
+            &mut space.rigid_body_set,
+        );
+
+        let id = match id {
+            Some(id) => id,
+            None => PropId::new(),
+        };
+
+        Self {
+            destroyed_texture: None,
+            destroyed_normals_texture: None,
+            last_ownership_change: web_time::Instant::now(),
+            rigid_body_handle: body,
+            collider_handle,
+            sprite_path,
+            previous_velocity: RigidBodyVelocity::zero(),
+            material,
+            id,
+            owner,
+            last_sound_play: web_time::Instant::now(),
+            despawn: false,
+            last_pos_update: web_time::Instant::now(),
+            last_velocity_update: web_time::Instant::now(),
+            name,
+            context_menu_data: None,
+            layer,
+            rigid_body_type: body_type,
+            voxels_modified: voxels_modified,
+            scale,
+            shader_material: None,
+            mask: None,
+            voxels_modified_last_tick: true,
+            last_tick_removed_voxels: vec![],
+            removed_voxels: removed_voxels.unwrap_or_default(),
+            spawned: web_time::Instant::now(),
+            lifespan,
+            sync_physics,
+            last_received_position_update: web_time::Instant::now(),
+            last_sent_position_update: web_time::Instant::now(),
+            destruction_material_handle: None,
+        }
+        // voxels modified derived from if voxels if passed some
+    }
     pub fn name(&self) -> String {
         self.name.clone()
     }
@@ -326,14 +531,18 @@ impl BaseProp {
     }
 
     fn update_destroyed_texture(&mut self, ctx: &mut TickContext) {
-
         let texture = ctx.client_textures().get(&self.sprite_path).clone();
+        let height = texture.height();
+        let width = texture.width();
+
         let normals_texture = ctx.client_textures().get(&"assets/box2_normal.png".into());
 
         let mut data = texture.get_texture_data();
         let mut normals_data = normals_texture.get_texture_data();
 
         let mut rectangles: Vec<Rect> = Vec::new();
+
+        log::debug!("{:?}", self.removed_voxels);
 
         for removed_voxel in &self.removed_voxels {
             rectangles.push(Rect {
@@ -347,7 +556,16 @@ impl BaseProp {
 
         for rectangle in rectangles {
             for x in (rectangle.x as u32)..(rectangle.x as u32 + rectangle.w as u32) {
+
+                if x as f32 >= width {
+                    continue;
+                }
                 for y in (rectangle.y as u32)..(rectangle.y as u32 + rectangle.h as u32) {
+
+                    if y as f32 >= height {
+                        continue;
+                    }
+
                     data.set_pixel(x, y, Color::new(0., 0., 0., 0.));
                     normals_data.set_pixel(x, y, Color::new(0., 0., 0., 0.));
                 }
@@ -704,11 +922,9 @@ impl BaseProp {
         }
     }
 
-    fn update_prop_voxels_from_impacted_voxels(&mut self) {}
-
     fn knockback_from_bullet(
         &mut self,
-        ctx: &mut TickContext,
+        _ctx: &mut TickContext,
         area_context: &mut AreaContext,
         impact: &BulletImpactData,
     ) {
@@ -822,17 +1038,6 @@ impl BaseProp {
             &mut space.multibody_joint_set,
             true,
         );
-    }
-    pub fn from_prefab(prefab_path: String, space: &mut Space, textures: TextureLoader) -> Self {
-        #[cfg(target_os = "linux")]
-        let prefab_path = prefab_path.replace("\\", "/");
-
-        let prop_save: BasePropSave =
-            serde_json::from_str(&read_to_string(prefab_path.to_string()).unwrap()).unwrap();
-
-        let prop = BaseProp::from_save(prop_save, space, textures);
-
-        prop
     }
 
     pub fn dissolve(
@@ -1199,79 +1404,6 @@ impl BaseProp {
         Box::new(save)
     }
 
-    fn initialize_mask(&mut self, ctx: &mut TickContext) {
-        if self.mask.is_none() {
-            let texture = ctx.client_textures().get(&self.sprite_path).clone();
-
-            let mask = render_target(texture.width() as u32, texture.height() as u32);
-
-            // we change to the mask camera twice if we are building the mask for the first time
-            // optimize this
-            ctx.add_draw_command(
-                self.layer,
-                DrawCommand::SetCamera(SetCameraParameters {
-                    rect: Rect::new(0., 0., mask.texture.width(), mask.texture.height()),
-                    render_target: Some(mask.clone()),
-                }),
-            );
-
-            ctx.add_draw_command(
-                self.layer,
-                DrawCommand::ClearBackground(ClearBackgroundParameters { color: WHITE }),
-            );
-
-            ctx.add_draw_command(self.layer, DrawCommand::ResetToDefaultCamera);
-
-            self.mask = Some(mask)
-        }
-    }
-
-    fn draw_mask(&mut self, ctx: &mut TickContext) {
-        //let mask = self.mask.as_mut().unwrap();
-        let texture = ctx.client_textures().get(&self.sprite_path).clone();
-
-        let destroyed_texture = Texture2D::from_image(&texture.get_texture_data());
-
-        // we change to the mask camera twice if we are building the mask for the first time
-        // optimize this
-        // ctx.add_draw_command(
-        //     self.layer,
-        //     DrawCommand::SetCamera(SetCameraParameters {
-        //         rect: Rect::new(0., 0., mask.texture.width(), mask.texture.height()),
-        //         render_target: Some(mask.clone()),
-        //     }),
-        // );
-
-        // ctx.add_draw_command(
-        //     self.layer,
-        //     DrawCommand::ClearBackground(ClearBackgroundParameters { color: WHITE }),
-        // );
-
-        for removed_voxel in &self.removed_voxels {
-            // THIS MASK TEXTURE IS SCALED ALONGSIDE THE REAL TEXTURE SO THE VOXEL SIZE NEEDS TO BE DIVIDED TO KEEP IT CONSTANT
-            ctx.add_draw_command(
-                self.layer,
-                DrawCommand::DrawRectangle(DrawRectangleParameters {
-                    position: Vec2 {
-                        x: (removed_voxel.x as f32 * (8. / self.scale)),
-                        y: ((((removed_voxel.y as f32 * (8. / self.scale)) * -1.)
-                            + texture.height())
-                            - (8. / self.scale)),
-                    },
-                    size: Vec2 {
-                        x: 8. / self.scale,
-                        y: 8. / self.scale,
-                    },
-                    offset: None,
-                    rotation: None,
-                    color: Some(BLACK),
-                }),
-            );
-        }
-
-        ctx.add_draw_command(self.layer, DrawCommand::ResetToDefaultCamera);
-    }
-
     fn get_voxel_world_positions(
         &self,
         space: &Space,
@@ -1297,21 +1429,6 @@ impl BaseProp {
             })
     }
 
-    fn reset_diffuse_draw_material(&self, ctx: &mut TickContext) {
-        if let Some(_) = self.mask.as_ref() {
-            ctx.add_draw_command(self.layer, DrawCommand::UseDefaultMaterial);
-            // no need to flush here because we do it earlier
-        }
-    }
-
-    fn reset_normals_material(&self, ctx: &mut TickContext) {
-        if let Some(_) = self.mask.as_ref() {
-            ctx.add_normal_map_draw_command(0, NormalsCommand::UseDefaultMaterial);
-            // need to flush so that the texture binds correctly
-            ctx.add_normal_map_draw_command(0, NormalsCommand::Flush);
-        }
-    }
-
     fn draw_normals(
         &self,
         ctx: &mut TickContext,
@@ -1320,12 +1437,9 @@ impl BaseProp {
         pivot: Vec2,
         rotation: f32,
     ) {
-
         let texture = match &self.destroyed_normals_texture {
             Some(texture) => texture,
-            None => {
-                ctx.client_textures().get(&"assets/box2_normal.png".into())
-            },
+            None => ctx.client_textures().get(&"assets/box2_normal.png".into()),
         };
 
         ctx.add_normal_map_draw_command(
@@ -1345,35 +1459,6 @@ impl BaseProp {
             }
             .into(),
         );
-    }
-
-    fn use_normals_destruction_rotate_material(&self, ctx: &mut TickContext) {
-        if let Some(mask) = &self.mask {
-            // this material combines the destruction and rotate normal materials into one
-            // we need to use it because:
-            // 1. we cant use multiple materials at once
-            // 2. we need the normal map to also be missing the pieces that the diffuse is
-            let material = ctx
-                .material_loader()
-                .get("materials/rotate_normals_destruction");
-            ctx.add_normal_map_draw_command(
-                0,
-                UseMaterialParameters {
-                    material: material.clone(),
-                }
-                .into(),
-            );
-
-            ctx.add_normal_map_draw_command(
-                0,
-                SetMaterialTextureParameters {
-                    material,
-                    texture_name: "Mask".to_string(),
-                    texture: mask.texture.clone(),
-                }
-                .into(),
-            );
-        }
     }
 
     fn draw_prop_diffuse_texture(
@@ -1406,28 +1491,6 @@ impl BaseProp {
                 },
             }),
         );
-    }
-
-    fn use_destruction_material(&mut self, ctx: &mut TickContext) {
-        if let Some(mask) = self.mask.as_ref() {
-            let material = ctx.material_loader().get(&"materials/destruction");
-
-            ctx.add_draw_command(
-                self.layer,
-                DrawCommand::SetMaterialTexture(SetMaterialTextureParameters {
-                    material: material.clone(),
-                    texture_name: "Mask".to_string(),
-                    texture: mask.texture.clone(),
-                }),
-            );
-
-            ctx.add_draw_command(
-                self.layer,
-                DrawCommand::UseMaterial(UseMaterialParameters {
-                    material: material.clone(),
-                }),
-            );
-        }
     }
 }
 
@@ -1485,7 +1548,7 @@ impl EditorContextMenu for BaseProp {
     ) {
         let prop_save: BasePropSave = serde_json::from_str(&json).unwrap();
 
-        *self = Self::from_save(prop_save, ctx.space, ctx.textures.into());
+        *self = prop_save.load(ctx.space, ctx.textures.into()).downcast_ref::<BaseProp>().unwrap().clone();
     }
 
     fn layer(&mut self) -> Option<&mut u32> {

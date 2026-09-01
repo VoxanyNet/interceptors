@@ -6,7 +6,6 @@ use interceptors_lib::{
     Prefabs, TickContext,
     area::Area,
     bullet_trail::BulletTrail,
-    button::Button,
     dissolved_pixel::DissolvedPixel,
     dropped_item::DroppedItem,
     enemy::Enemy,
@@ -21,109 +20,115 @@ use interceptors_lib::{
     world::World,
 };
 use macroquad::{
-    camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, WHITE}, input::{KeyCode, is_key_down, is_key_released, is_mouse_button_released, mouse_position, show_mouse}, material::{MaterialParams, gl_use_material}, math::{Rect, vec2, vec3, vec4}, miniquad::{BlendState, PipelineParams, UniformDesc, UniformType}, prelude::{Material, ShaderSource, gl_use_default_material, load_material}, telemetry::{self, DrawCallTelemetry, capture_frame, resume_gl_capture}, text::draw_text, texture::{
-        DrawTextureParams, FilterMode::Nearest, RenderTarget, build_textures_atlas, draw_texture_ex, render_target, render_target_ex,
-    }, time::draw_fps, window::{clear_background, get_internal_gl, next_frame, screen_height, screen_width},
+    camera::{Camera2D, set_camera},
+    color::WHITE,
+    input::{KeyCode, is_key_down, is_key_released, show_mouse},
+    math::{Rect, vec2},
+    telemetry::{self, capture_frame},
+    text::draw_text,
+    texture::{
+        DrawTextureParams, FilterMode::Nearest, RenderTarget, build_textures_atlas,
+        draw_texture_ex, render_target,
+    },
+    time::draw_fps,
+    window::{next_frame, screen_height, screen_width},
 };
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
 
-use crate::shaders::{CRT_FRAGMENT_SHADER, CRT_VERTEX_SHADER};
+// const NORMAL_MAP_FRAGMENT_SHADER: &'static str = "#version 100
 
-const NORMAL_MAP_FRAGMENT_SHADER: &'static str = "#version 100
+// precision lowp float;
 
-precision lowp float;
+// //attributes from vertex shader
+// varying vec4 vColor;
+// varying vec2 vTexCoord;
 
-//attributes from vertex shader
-varying vec4 vColor;
-varying vec2 vTexCoord;
+// //our texture samplers
+// uniform sampler2D Texture;   //diffuse map
+// uniform sampler2D u_normals;   //normal map
 
-//our texture samplers
-uniform sampler2D Texture;   //diffuse map
-uniform sampler2D u_normals;   //normal map
+// //values used for shading algorithm...
+// uniform vec2 Resolution;      //resolution of screen
+// uniform vec3 LightPos;        //light position, normalized
+// uniform vec4 LightColor;      //light RGBA -- alpha is intensity
+// uniform vec4 AmbientColor;    //ambient RGBA -- alpha is intensity 
+// uniform vec3 Falloff;         //attenuation coefficients
+// uniform float Radius; 
 
-//values used for shading algorithm...
-uniform vec2 Resolution;      //resolution of screen
-uniform vec3 LightPos;        //light position, normalized
-uniform vec4 LightColor;      //light RGBA -- alpha is intensity
-uniform vec4 AmbientColor;    //ambient RGBA -- alpha is intensity 
-uniform vec3 Falloff;         //attenuation coefficients
-uniform float Radius; 
+// void main() {
+// 	//RGBA of our diffuse color
+// 	vec4 DiffuseColor = texture2D(Texture, vTexCoord);
 
-void main() {
-	//RGBA of our diffuse color
-	vec4 DiffuseColor = texture2D(Texture, vTexCoord);
+//     // if (DiffuseColor.a < 1.) {
+//     //     discard;
 
-    // if (DiffuseColor.a < 1.) {
-    //     discard;
-
-    //     return;
-    // }
+//     //     return;
+//     // }
 	
-	//RGB of our normal map
-	vec3 NormalMap = texture2D(u_normals, vTexCoord).rgb;
+// 	//RGB of our normal map
+// 	vec3 NormalMap = texture2D(u_normals, vTexCoord).rgb;
 	
-	//The delta position of light
-	vec3 LightDir = vec3(LightPos.xy - (gl_FragCoord.xy / Resolution.xy), LightPos.z);
+// 	//The delta position of light
+// 	vec3 LightDir = vec3(LightPos.xy - (gl_FragCoord.xy / Resolution.xy), LightPos.z);
 	
-	//Correct for aspect ratio
-	LightDir.x *= Resolution.x / Resolution.y;
+// 	//Correct for aspect ratio
+// 	LightDir.x *= Resolution.x / Resolution.y;
 	
-	//Determine distance (used for attenuation) BEFORE we normalize our LightDir
-	float D = length(LightDir);
+// 	//Determine distance (used for attenuation) BEFORE we normalize our LightDir
+// 	float D = length(LightDir);
 	
-	//normalize our vectors
-	vec3 N = normalize(NormalMap * 2.0 - 1.0);
-    N.g *= -1.0;
+// 	//normalize our vectors
+// 	vec3 N = normalize(NormalMap * 2.0 - 1.0);
+//     N.g *= -1.0;
 
-	vec3 L = normalize(LightDir);
+// 	vec3 L = normalize(LightDir);
 	
-	//Pre-multiply light color with intensity
-	//Then perform N dot L to determine our diffuse term
-	vec3 Diffuse = (LightColor.rgb * LightColor.a) * max(dot(N, L), 0.0);
+// 	//Pre-multiply light color with intensity
+// 	//Then perform N dot L to determine our diffuse term
+// 	vec3 Diffuse = (LightColor.rgb * LightColor.a) * max(dot(N, L), 0.0);
 
-	//pre-multiply ambient color with intensity
-	vec3 Ambient = AmbientColor.rgb * AmbientColor.a;
+// 	//pre-multiply ambient color with intensity
+// 	vec3 Ambient = AmbientColor.rgb * AmbientColor.a;
 	
-	//calculate attenuation
-    // CHANGED
-    float Attenuation = clamp(1.0 - D*D /(Radius * Radius), 0.0, 1.0);
-    Attenuation *= Attenuation;
-	//float Attenuation = 1.0 / ( Falloff.x + (Falloff.y*D) + (Falloff.z*D*D) );
+// 	//calculate attenuation
+//     // CHANGED
+//     float Attenuation = clamp(1.0 - D*D /(Radius * Radius), 0.0, 1.0);
+//     Attenuation *= Attenuation;
+// 	//float Attenuation = 1.0 / ( Falloff.x + (Falloff.y*D) + (Falloff.z*D*D) );
 	
-	//the calculation which brings it all together
-    // CHANGED
-	vec3 Intensity = Ambient + Diffuse * Attenuation;
-    //vec3 Intensity = Diffuse * Attenuation;
-	vec3 FinalColor = DiffuseColor.rgb * Intensity;
+// 	//the calculation which brings it all together
+//     // CHANGED
+// 	vec3 Intensity = Ambient + Diffuse * Attenuation;
+//     //vec3 Intensity = Diffuse * Attenuation;
+// 	vec3 FinalColor = DiffuseColor.rgb * Intensity;
     
-	gl_FragColor = vColor * vec4(FinalColor, DiffuseColor.a);
-}
-";
+// 	gl_FragColor = vColor * vec4(FinalColor, DiffuseColor.a);
+// }
+// ";
 
-const DEFAULT_VERTEX_SHADER: &'static str = "#version 100
-precision highp float;
+// const DEFAULT_VERTEX_SHADER: &'static str = "#version 100
+// precision highp float;
 
-attribute vec3 position;
-attribute vec2 texcoord;
-attribute vec4 color0;
+// attribute vec3 position;
+// attribute vec2 texcoord;
+// attribute vec4 color0;
 
-varying vec2 uv;
-varying vec4 vColor;
-varying vec2 vTexCoord;
+// varying vec2 uv;
+// varying vec4 vColor;
+// varying vec2 vTexCoord;
 
-uniform mat4 Model;
-uniform mat4 Projection;
+// uniform mat4 Model;
+// uniform mat4 Projection;
 
-void main() {
-    gl_Position = Projection * Model * vec4(position, 1);
-    vColor = color0;
-    uv = texcoord;
-    vTexCoord = texcoord;
-}
-";
+// void main() {
+//     gl_Position = Projection * Model * vec4(position, 1);
+//     vColor = color0;
+//     uv = texcoord;
+//     vTexCoord = texcoord;
+// }
+// ";
 
 pub struct Client {
-    lighting_material: Material,
     graphics_config: Config,
     packets_sent: i32,
     last_network_flush: web_time::Instant,
@@ -138,7 +143,6 @@ pub struct Client {
     latency: web_time::Duration,
     last_ping_sample: web_time::Instant,
     prefab_data: Prefabs,
-    material: Material,
     render_target: RenderTarget,
     // each light layer gets a render target for its normals
     normals_render_target: RenderTarget,
@@ -146,9 +150,7 @@ pub struct Client {
     start: web_time::Instant,
     sounds: SoundLoader,
     camera: Camera2D,
-    spawned: bool,
     fonts: FontLoader,
-    test_button: Button,
     material_loader: MaterialLoader,
     draw_commands: DrawCommands,
     normal_map_draw_commands: NormalsCommands,
@@ -159,41 +161,36 @@ pub struct Client {
 
 impl Client {
     pub async fn connect(assets: Assets) -> Self {
-
-        let lighting_material = load_material(
-            ShaderSource::Glsl { 
-                vertex: DEFAULT_VERTEX_SHADER, 
-                fragment: NORMAL_MAP_FRAGMENT_SHADER 
-            }, 
-            MaterialParams {  
-                uniforms: vec![
-                    UniformDesc::new("Resolution", UniformType::Float2),
-                    UniformDesc::new("LightPos", UniformType::Float3),
-                    UniformDesc::new("LightColor", UniformType::Float4),
-                    UniformDesc::new("AmbientColor", UniformType::Float4),
-                    UniformDesc::new("Falloff", UniformType::Float3),
-                    UniformDesc::new("Angle", UniformType::Float1),
-                    UniformDesc::new("Radius", UniformType::Float1),
-                    UniformDesc::new("Ambient", UniformType::Int1) // there is no bool uniform in macroquad
-                ],
-                textures: vec![
-                    "u_normals".to_string()
-                ],
-                //..Default::default()
-                pipeline_params: PipelineParams {
-                    color_blend: Some(
-                        BlendState::new(
-                            macroquad::miniquad::Equation::Add, 
-                            macroquad::miniquad::BlendFactor::One, 
-                            macroquad::miniquad::BlendFactor::One
-                        )
-                    ),
-                    depth_test: macroquad::miniquad::Comparison::LessOrEqual,
-                    ..Default::default()
-                },
-                
-            }
-        ).unwrap();
+        // let lighting_material = load_material(
+        //     ShaderSource::Glsl {
+        //         vertex: DEFAULT_VERTEX_SHADER,
+        //         fragment: NORMAL_MAP_FRAGMENT_SHADER,
+        //     },
+        //     MaterialParams {
+        //         uniforms: vec![
+        //             UniformDesc::new("Resolution", UniformType::Float2),
+        //             UniformDesc::new("LightPos", UniformType::Float3),
+        //             UniformDesc::new("LightColor", UniformType::Float4),
+        //             UniformDesc::new("AmbientColor", UniformType::Float4),
+        //             UniformDesc::new("Falloff", UniformType::Float3),
+        //             UniformDesc::new("Angle", UniformType::Float1),
+        //             UniformDesc::new("Radius", UniformType::Float1),
+        //             UniformDesc::new("Ambient", UniformType::Int1), // there is no bool uniform in macroquad
+        //         ],
+        //         textures: vec!["u_normals".to_string()],
+        //         //..Default::default()
+        //         pipeline_params: PipelineParams {
+        //             color_blend: Some(BlendState::new(
+        //                 macroquad::miniquad::Equation::Add,
+        //                 macroquad::miniquad::BlendFactor::One,
+        //                 macroquad::miniquad::BlendFactor::One,
+        //             )),
+        //             depth_test: macroquad::miniquad::Comparison::LessOrEqual,
+        //             ..Default::default()
+        //         },
+        //     },
+        // )
+        // .unwrap();
         show_mouse(true);
 
         let url = "ws://127.0.0.1:5560";
@@ -253,21 +250,10 @@ impl Client {
         ));
 
         let world_render_target = render_target(screen_width() as u32, screen_height() as u32);
-        world_render_target
-            .texture
-            .set_filter(Nearest);
+        world_render_target.texture.set_filter(Nearest);
 
         let normals_render_target = render_target(screen_width() as u32, screen_height() as u32);
         normals_render_target.texture.set_filter(Nearest);
-
-        let material = load_material(
-            ShaderSource::Glsl {
-                vertex: CRT_VERTEX_SHADER,
-                fragment: CRT_FRAGMENT_SHADER,
-            },
-            Default::default(),
-        )
-        .unwrap();
 
         let server = ClientIO {
             send: server_send,
@@ -290,20 +276,9 @@ impl Client {
 
         set_camera(&camera);
 
-        let test_button = Button::new(
-            Rect {
-                x: 0.,
-                y: 0.,
-                w: 100.,
-                h: 100.,
-            },
-            None,
-        );
-
         log::debug!("Connected to server!");
         log::debug!("Among us in real life");
         Self {
-            
             graphics_config: Config::default(),
             normal_map_draw_commands: NormalsCommands::new(),
             debug_strings: Vec::new(),
@@ -321,20 +296,16 @@ impl Client {
             latency: web_time::Duration::from_millis(1),
             last_ping_sample: web_time::Instant::now(),
             prefab_data: assets.prefabs,
-            material,
             render_target: world_render_target,
             screen_shake: ScreenShakeParameters::default(None, None),
             start: web_time::Instant::now(),
             sounds: assets.sounds,
-            spawned: false,
             camera,
             fonts: assets.fonts,
-            test_button,
             material_loader: assets.material_loader,
             last_network_flush: web_time::Instant::now(),
             last_tick_resolution: (screen_width(), screen_height()),
             resolution_changed: false,
-            lighting_material,
         }
     }
 }
@@ -346,7 +317,6 @@ impl Client {
         log::debug!("{:?}", telemetry::gpu_queries());
 
         loop {
-
             if is_key_released(KeyCode::T) {
                 log::debug!("building texture atlas");
                 build_textures_atlas();
@@ -1019,31 +989,24 @@ impl Client {
         }
     }
 
-    pub fn update_camera_to_match_screen_size(&mut self) {
-        self.camera_rect.w = screen_width();
-        self.camera_rect.h = screen_height();
-    }
-
     fn update_world_render_target(&mut self) {
         let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
-        new_render_target
-            .texture
-            .set_filter(macroquad::texture::FilterMode::Nearest);
+        //new_render_target
+            //.texture
+            //.set_filter(macroquad::texture::FilterMode::Nearest);
 
         self.render_target = new_render_target.clone();
         self.camera.render_target = Some(new_render_target);
     }
 
     fn update_normals_render_target(&mut self) {
-
         let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
-        
+
         new_render_target
             .texture
             .set_filter(macroquad::texture::FilterMode::Nearest);
 
         self.normals_render_target = new_render_target;
-    
     }
 
     fn update_render_targets_to_match_screen_resolution(&mut self) {
@@ -1151,47 +1114,26 @@ impl Client {
         self.camera = camera;
     }
 
+    // fn set_lighting_material_uniforms(&mut self) {
+    //     let mouse_pos = vec2(
+    //         mouse_position().0 / screen_width(),
+    //         ((mouse_position().1 * -1.) + screen_height()) / screen_height(),
+    //     );
 
-
-    fn draw_memory_usage(&mut self) {
-        if let Some(usage) = memory_stats::memory_stats() {
-            let mb_usage = usage.physical_mem / 1000000;
-
-            draw_text(&mb_usage.to_string(), 0., 100., 20., WHITE);
-
-            //self.draw_commands.add_draw_command(10, DrawCommand::ClearBackground(ClearBackgroundParameters {color:BLACK}));
-
-            // self.draw_commands.add_draw_command(
-            //     10,
-            //     DrawCommand::DrawText(
-            //         DrawTextParameters {
-            //             text: mb_usage.to_string(),
-            //             position: Vec2 {
-            //                 x: 0.,
-            //                 y: 50.,
-            //             },
-            //             font_size: Some(10),
-            //             ..Default::default()
-            //         }
-            //     )
-            // );
-        } else {
-            draw_text("No memory stats", 0., 100., 20., WHITE);
-        }
-    }
-
-    fn set_lighting_material_uniforms(&mut self) {
-
-        let mut mouse_pos = vec2(mouse_position().0 / screen_width(), ((mouse_position().1 * -1. ) + screen_height() ) / screen_height());
-
-        self.lighting_material.set_uniform("Resolution", vec2(screen_width(), screen_height()));
-        self.lighting_material.set_uniform("LightPos", vec3(mouse_pos.x, mouse_pos.y, 0.5));
-        self.lighting_material.set_uniform("AmbientColor", vec4(0.2, 0.2, 0.2, 0.002));
-        self.lighting_material.set_uniform("LightColor", vec4(1., 1., 1., 0.2));
-        self.lighting_material.set_uniform("Falloff", vec3(0.9, 0.9, 0.9));
-        self.lighting_material.set_uniform("Radius", 0.56 as f32);
-        self.lighting_material.set_texture("u_normals", self.normals_render_target.texture.clone());
-    }
+    //     self.lighting_material
+    //         .set_uniform("Resolution", vec2(screen_width(), screen_height()));
+    //     self.lighting_material
+    //         .set_uniform("LightPos", vec3(mouse_pos.x, mouse_pos.y, 0.5));
+    //     self.lighting_material
+    //         .set_uniform("AmbientColor", vec4(0.2, 0.2, 0.2, 0.002));
+    //     self.lighting_material
+    //         .set_uniform("LightColor", vec4(1., 1., 1., 0.2));
+    //     self.lighting_material
+    //         .set_uniform("Falloff", vec3(0.9, 0.9, 0.9));
+    //     self.lighting_material.set_uniform("Radius", 0.56 as f32);
+    //     self.lighting_material
+    //         .set_texture("u_normals", self.normals_render_target.texture.clone());
+    //}
     async fn draw_world(&mut self) {
         self.setup_camera();
 
@@ -1224,7 +1166,7 @@ impl Client {
                 Some(&self.camera),
                 &self.fonts,
                 &self.material_loader,
-                true
+                true,
             )
             .await;
 
@@ -1235,9 +1177,9 @@ impl Client {
             &self.material_loader,
         );
 
-        gl_use_material(&self.lighting_material);
+        //gl_use_material(&self.lighting_material);
 
-        self.set_lighting_material_uniforms();
+        //self.set_lighting_material_uniforms();
 
         draw_texture_ex(
             &self.render_target.texture,
@@ -1250,7 +1192,7 @@ impl Client {
             },
         );
 
-        gl_use_default_material();
+        //gl_use_default_material();
 
         if is_key_down(KeyCode::N) {
             draw_texture_ex(
@@ -1286,7 +1228,7 @@ impl Client {
             graphics_config: &mut self.graphics_config,
         })
         .into();
-        let then = web_time::Instant::now();
+        let _then = web_time::Instant::now();
 
         self.world.draw_hud(&mut ctx);
 
@@ -1297,13 +1239,11 @@ impl Client {
                 None,
                 &self.fonts,
                 &self.material_loader,
-                false
+                false,
             )
             .await;
     }
     pub async fn draw(&mut self) {
-        
-
         self.draw_world().await;
         self.draw_hud().await;
 
@@ -1320,8 +1260,6 @@ impl Client {
         // draw_text(&format!("Draw world: {:?}", draw_commands_time), 0., 120., 20., WHITE);
         // draw_text(&format!("Render time: {:?}", render_time), 0., 140., 20., WHITE);
         // draw_text(&format!("Last tick time: {:?}", self.last_tick_duration), 0., 160., 20., WHITE);
-
-
 
         if is_key_released(KeyCode::H) {
             capture_frame();

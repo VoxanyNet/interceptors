@@ -5,21 +5,10 @@ use macroquad::{
     math::{Rect, Vec2},
     texture::{DrawTextureParams, RenderTarget, render_target},
 };
+use rapier2d::dynamics::RigidBodyType;
 
 use crate::{
-    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineParameters,
-    DrawTextParameters, DrawTextureDirectParameters, Owner, Prefabs, SetCameraParameters,
-    TextureLoader, TickContext,
-    base_prop::BaseProp,
-    base_prop_save::BasePropSave,
-    button::Button,
-    drawable::Drawable,
-    items::{Item, prop::prop_item::SimplePropItem},
-    mouse_world_pos,
-    player::Player,
-    prop::Prop,
-    rapier_to_macroquad,
-    space::Space,
+    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineParameters, DrawTextParameters, DrawTextureDirectParameters, Owner, SetCameraParameters, TextureLoader, TickContext, base_prop::{BaseProp, Material, PropId}, button::Button, items::{Item, prop::prop_item::SimplePropItem}, mouse_world_pos, player::Player, prop::Prop, rapier_to_macroquad, space::Space,
 };
 
 // #[derive(PartialEq, Clone, Debug, From)]
@@ -80,7 +69,6 @@ use crate::{
 //     }
 // }
 pub struct StoreItem {
-    cost: u32,
     item: Box<dyn Item>,
     quantity: Option<u32>,
 }
@@ -266,30 +254,39 @@ pub struct Computer {
 
 impl Computer {
     pub fn new(
-        prefabs: &Prefabs,
         space: &mut crate::space::Space,
         pos: glamx::Pose2,
         texures: TextureLoader,
     ) -> Self {
-        let save: BasePropSave = serde_json::from_str(
-            &prefabs.get_prefab_data("prefabs\\generic_physics_props\\computer.json"),
-        )
-        .unwrap();
 
-        let mut prop = BaseProp::from_save(save, space, texures.clone());
-
+        let mut prop = BaseProp::new(
+            RigidBodyType::Dynamic,
+            pos,
+            None,
+            Some(PropId::new()),
+            "assets/screen.png".into(),
+            Material::None,
+            None,
+            "Computer".into(),
+            1,
+            500000.0,
+            2.,
+            None,
+            None,
+            false,
+            space,
+            texures
+        );
         prop.set_pos(pos, space);
 
         let mut available_items = Vec::new();
 
         available_items.push(StoreItem {
-            cost: 20,
             item: Box::new(SimplePropItem::WoodenBox),
             quantity: None,
         });
 
         available_items.push(StoreItem {
-            cost: 20,
             item: Box::new(SimplePropItem::WoodenBox),
             quantity: None,
         });
@@ -314,7 +311,6 @@ impl Computer {
 
         for _ in 0..10 {
             structures_category.insert_item(StoreItem {
-                cost: 20,
                 item: Box::new(SimplePropItem::WoodenBox),
                 quantity: None,
             });
@@ -322,7 +318,6 @@ impl Computer {
 
         for _ in 0..10 {
             structures_category.insert_item(StoreItem {
-                cost: 20,
                 item: Box::new(SimplePropItem::WoodenBox),
                 quantity: Some(1),
             });
