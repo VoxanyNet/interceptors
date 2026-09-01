@@ -1016,11 +1016,7 @@ impl Area {
         };
 
         let computer = match save.computer_pos {
-            Some(computer_pos) => Some(Computer::new(
-                &mut space,
-                computer_pos,
-                textures.clone(),
-            )),
+            Some(computer_pos) => Some(Computer::new(&mut space, computer_pos, textures.clone())),
             None => None,
         };
 

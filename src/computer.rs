@@ -8,7 +8,17 @@ use macroquad::{
 use rapier2d::dynamics::RigidBodyType;
 
 use crate::{
-    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineParameters, DrawTextParameters, DrawTextureDirectParameters, Owner, SetCameraParameters, TextureLoader, TickContext, base_prop::{BaseProp, Material, PropId}, button::Button, items::{Item, prop::prop_item::SimplePropItem}, mouse_world_pos, player::Player, prop::Prop, rapier_to_macroquad, space::Space,
+    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineParameters,
+    DrawTextParameters, DrawTextureDirectParameters, Owner, SetCameraParameters, TextureLoader,
+    TickContext,
+    base_prop::{BaseProp, Material, PropId},
+    button::Button,
+    items::{Item, prop::prop_item::SimplePropItem},
+    mouse_world_pos,
+    player::Player,
+    prop::Prop,
+    rapier_to_macroquad,
+    space::Space,
 };
 
 // #[derive(PartialEq, Clone, Debug, From)]
@@ -253,12 +263,7 @@ pub struct Computer {
 }
 
 impl Computer {
-    pub fn new(
-        space: &mut crate::space::Space,
-        pos: glamx::Pose2,
-        texures: TextureLoader,
-    ) -> Self {
-
+    pub fn new(space: &mut crate::space::Space, pos: glamx::Pose2, texures: TextureLoader) -> Self {
         let mut prop = BaseProp::new(
             RigidBodyType::Dynamic,
             pos,
@@ -275,7 +280,7 @@ impl Computer {
             None,
             false,
             space,
-            texures
+            texures,
         );
         prop.set_pos(pos, space);
 

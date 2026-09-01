@@ -51,9 +51,9 @@ use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
 // uniform vec2 Resolution;      //resolution of screen
 // uniform vec3 LightPos;        //light position, normalized
 // uniform vec4 LightColor;      //light RGBA -- alpha is intensity
-// uniform vec4 AmbientColor;    //ambient RGBA -- alpha is intensity 
+// uniform vec4 AmbientColor;    //ambient RGBA -- alpha is intensity
 // uniform vec3 Falloff;         //attenuation coefficients
-// uniform float Radius; 
+// uniform float Radius;
 
 // void main() {
 // 	//RGBA of our diffuse color
@@ -64,44 +64,44 @@ use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
 
 //     //     return;
 //     // }
-	
+
 // 	//RGB of our normal map
 // 	vec3 NormalMap = texture2D(u_normals, vTexCoord).rgb;
-	
+
 // 	//The delta position of light
 // 	vec3 LightDir = vec3(LightPos.xy - (gl_FragCoord.xy / Resolution.xy), LightPos.z);
-	
+
 // 	//Correct for aspect ratio
 // 	LightDir.x *= Resolution.x / Resolution.y;
-	
+
 // 	//Determine distance (used for attenuation) BEFORE we normalize our LightDir
 // 	float D = length(LightDir);
-	
+
 // 	//normalize our vectors
 // 	vec3 N = normalize(NormalMap * 2.0 - 1.0);
 //     N.g *= -1.0;
 
 // 	vec3 L = normalize(LightDir);
-	
+
 // 	//Pre-multiply light color with intensity
 // 	//Then perform N dot L to determine our diffuse term
 // 	vec3 Diffuse = (LightColor.rgb * LightColor.a) * max(dot(N, L), 0.0);
 
 // 	//pre-multiply ambient color with intensity
 // 	vec3 Ambient = AmbientColor.rgb * AmbientColor.a;
-	
+
 // 	//calculate attenuation
 //     // CHANGED
 //     float Attenuation = clamp(1.0 - D*D /(Radius * Radius), 0.0, 1.0);
 //     Attenuation *= Attenuation;
 // 	//float Attenuation = 1.0 / ( Falloff.x + (Falloff.y*D) + (Falloff.z*D*D) );
-	
+
 // 	//the calculation which brings it all together
 //     // CHANGED
 // 	vec3 Intensity = Ambient + Diffuse * Attenuation;
 //     //vec3 Intensity = Diffuse * Attenuation;
 // 	vec3 FinalColor = DiffuseColor.rgb * Intensity;
-    
+
 // 	gl_FragColor = vColor * vec4(FinalColor, DiffuseColor.a);
 // }
 // ";
@@ -992,8 +992,8 @@ impl Client {
     fn update_world_render_target(&mut self) {
         let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
         //new_render_target
-            //.texture
-            //.set_filter(macroquad::texture::FilterMode::Nearest);
+        //.texture
+        //.set_filter(macroquad::texture::FilterMode::Nearest);
 
         self.render_target = new_render_target.clone();
         self.camera.render_target = Some(new_render_target);

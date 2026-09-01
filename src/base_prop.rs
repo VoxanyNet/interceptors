@@ -142,7 +142,7 @@ impl Prop for BaseProp {
         let size = Vec2::new(texture.width() * self.scale, texture.height() * self.scale);
         let pivot = Vec2::new(size.x, size.y);
         let rotation = body.rotation().angle() * -1.;
-        
+
         self.update_destruction(ctx);
         self.draw_prop_diffuse_texture(ctx, macroquad_pos, size, pivot, rotation);
         self.draw_normals(ctx, macroquad_pos, size, pivot, rotation);
@@ -556,12 +556,10 @@ impl BaseProp {
 
         for rectangle in rectangles {
             for x in (rectangle.x as u32)..(rectangle.x as u32 + rectangle.w as u32) {
-
                 if x as f32 >= width {
                     continue;
                 }
                 for y in (rectangle.y as u32)..(rectangle.y as u32 + rectangle.h as u32) {
-
                     if y as f32 >= height {
                         continue;
                     }
@@ -1548,7 +1546,11 @@ impl EditorContextMenu for BaseProp {
     ) {
         let prop_save: BasePropSave = serde_json::from_str(&json).unwrap();
 
-        *self = prop_save.load(ctx.space, ctx.textures.into()).downcast_ref::<BaseProp>().unwrap().clone();
+        *self = prop_save
+            .load(ctx.space, ctx.textures.into())
+            .downcast_ref::<BaseProp>()
+            .unwrap()
+            .clone();
     }
 
     fn layer(&mut self) -> Option<&mut u32> {

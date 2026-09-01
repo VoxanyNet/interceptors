@@ -1,7 +1,4 @@
-use std::{
-    path::{PathBuf},
-    str::FromStr,
-};
+use std::{path::PathBuf, str::FromStr};
 
 use crate::{
     Owner, TextureLoader, TickContext,
@@ -58,7 +55,7 @@ impl Prop for WoodenBox {
     delegate! {
         to self.base_prop {
             fn layer(&self) -> u32;
-            
+
             fn set_name(&mut self, name: &str);
             fn set_material(&mut self, new_material: Material);
             fn name(&self) -> String;
@@ -94,7 +91,6 @@ impl Prop for WoodenBox {
     }
 
     fn draw(&mut self, ctx: &mut TickContext, space: &mut Space) {
-        
         self.base_prop.draw(ctx, space);
     }
 }

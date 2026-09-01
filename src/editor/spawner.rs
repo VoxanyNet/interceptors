@@ -2,7 +2,18 @@ use std::{fs::read_to_string, path::PathBuf, str::FromStr};
 
 use glamx::Pose2;
 use interceptors_lib::{
-    TickContext, area::Area, background::{Background, BackgroundSave}, base_prop::BaseProp, base_prop_save::BasePropSave, button::Button, decoration::{Decoration, DecorationSave}, prop::Prop, prop_save::PropSave, space::Space, texture_loader::ClientTextureLoader, tile::{Tile, TileSave},
+    TickContext,
+    area::Area,
+    background::{Background, BackgroundSave},
+    base_prop::BaseProp,
+    base_prop_save::BasePropSave,
+    button::Button,
+    decoration::{Decoration, DecorationSave},
+    prop::Prop,
+    prop_save::PropSave,
+    space::Space,
+    texture_loader::ClientTextureLoader,
+    tile::{Tile, TileSave},
 };
 use macroquad::{
     color::{GREEN, LIGHTGRAY, WHITE},
@@ -352,7 +363,8 @@ impl Spawner {
                 let generic_physics_prop_save: BasePropSave =
                     serde_json::from_str(&self.selected_prefab_json).unwrap();
 
-                let mut generic_physics_prop = generic_physics_prop_save.load(&mut self.preview_space, textures.into());
+                let mut generic_physics_prop =
+                    generic_physics_prop_save.load(&mut self.preview_space, textures.into());
 
                 generic_physics_prop.set_pos(
                     Pose2::new(glamx::vec2(rapier_cursor.x, rapier_cursor.y), 0.),
