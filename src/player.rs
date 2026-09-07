@@ -514,16 +514,16 @@ impl Player {
             .lock_rotations(true, true);
 
         // joint the ears to the head
-        let ear_joint = space.impulse_joint_set.insert(
-            head.body_handle,
-            ears.body_handle,
-            RevoluteJointBuilder::new()
-                .local_anchor1(vec2(0., 0.))
-                .local_anchor2(vec2(-40., 0.))
-                .contacts_enabled(false)
-                .build(),
-            true,
-        );
+        // let ear_joint = space.impulse_joint_set.insert(
+        //     head.body_handle,
+        //     ears.body_handle,
+        //     RevoluteJointBuilder::new()
+        //         .local_anchor1(vec2(0., 0.))
+        //         .local_anchor2(vec2(-40., 0.))
+        //         .contacts_enabled(false)
+        //         .build(),
+        //     true,
+        // );
 
         // joint the head to the body
         let head_joint = space.impulse_joint_set.insert(
@@ -549,7 +549,7 @@ impl Player {
             body,
             owner,
             previous_velocity: RigidBodyVelocity::zero(),
-            ear_joint_handle: Some(ear_joint),
+            ear_joint_handle: None,
             head_joint_handle: Some(head_joint),
             facing: Facing::Right,
             cursor_pos_rapier: Vec2::ZERO,
@@ -1293,6 +1293,20 @@ impl Player {
             owner: self.owner.clone(),
             items,
         }
+    }
+
+    pub fn get_pos(&self, space: &Space) -> Vec2 {
+        space
+            .rigid_body_set
+            .get(self.body.body_handle)
+            .unwrap()
+            .position()
+            .translation
+    }
+
+    pub fn draw_flashlight(&self, ctx: &mut TickContext, space: &Space) {
+        let pos = self.get_pos(space);
+
     }
 
     pub fn draw(&mut self, ctx: &mut TickContext, space: &Space) {

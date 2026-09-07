@@ -35,98 +35,49 @@ use macroquad::{
 };
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
 
-// const NORMAL_MAP_FRAGMENT_SHADER: &'static str = "#version 100
+const LIGHTING_FRAGMENT_SHADER: &'static str = "#version 100
 
-// precision lowp float;
+precision lowp float;
 
-// //attributes from vertex shader
-// varying vec4 vColor;
-// varying vec2 vTexCoord;
+//attributes from vertex shader
+varying vec4 vColor;
+varying vec2 vTexCoord;
 
-// //our texture samplers
-// uniform sampler2D Texture;   //diffuse map
-// uniform sampler2D u_normals;   //normal map
+//our texture samplers
+uniform sampler2D Texture;   //diffuse map
+uniform sampler2D u_lighting;   // lighting map(?)
 
-// //values used for shading algorithm...
-// uniform vec2 Resolution;      //resolution of screen
-// uniform vec3 LightPos;        //light position, normalized
-// uniform vec4 LightColor;      //light RGBA -- alpha is intensity
-// uniform vec4 AmbientColor;    //ambient RGBA -- alpha is intensity
-// uniform vec3 Falloff;         //attenuation coefficients
-// uniform float Radius;
+void main() {
 
-// void main() {
-// 	//RGBA of our diffuse color
-// 	vec4 DiffuseColor = texture2D(Texture, vTexCoord);
+	vec4 DiffuseColor = texture2D(Texture, vTexCoord);
+	vec3 LightColor = texture2D(u_normals, vTexCoord).rgb;
+	vec3 FinalColor = DiffuseColor.rgb * LightColor;
 
-//     // if (DiffuseColor.a < 1.) {
-//     //     discard;
+	gl_FragColor = vColor * vec4(FinalColor, DiffuseColor.a);
+}
+";
 
-//     //     return;
-//     // }
+const DEFAULT_VERTEX_SHADER: &'static str = "#version 100
+precision highp float;
 
-// 	//RGB of our normal map
-// 	vec3 NormalMap = texture2D(u_normals, vTexCoord).rgb;
+attribute vec3 position;
+attribute vec2 texcoord;
+attribute vec4 color0;
 
-// 	//The delta position of light
-// 	vec3 LightDir = vec3(LightPos.xy - (gl_FragCoord.xy / Resolution.xy), LightPos.z);
+varying vec2 uv;
+varying vec4 vColor;
+varying vec2 vTexCoord;
 
-// 	//Correct for aspect ratio
-// 	LightDir.x *= Resolution.x / Resolution.y;
+uniform mat4 Model;
+uniform mat4 Projection;
 
-// 	//Determine distance (used for attenuation) BEFORE we normalize our LightDir
-// 	float D = length(LightDir);
-
-// 	//normalize our vectors
-// 	vec3 N = normalize(NormalMap * 2.0 - 1.0);
-//     N.g *= -1.0;
-
-// 	vec3 L = normalize(LightDir);
-
-// 	//Pre-multiply light color with intensity
-// 	//Then perform N dot L to determine our diffuse term
-// 	vec3 Diffuse = (LightColor.rgb * LightColor.a) * max(dot(N, L), 0.0);
-
-// 	//pre-multiply ambient color with intensity
-// 	vec3 Ambient = AmbientColor.rgb * AmbientColor.a;
-
-// 	//calculate attenuation
-//     // CHANGED
-//     float Attenuation = clamp(1.0 - D*D /(Radius * Radius), 0.0, 1.0);
-//     Attenuation *= Attenuation;
-// 	//float Attenuation = 1.0 / ( Falloff.x + (Falloff.y*D) + (Falloff.z*D*D) );
-
-// 	//the calculation which brings it all together
-//     // CHANGED
-// 	vec3 Intensity = Ambient + Diffuse * Attenuation;
-//     //vec3 Intensity = Diffuse * Attenuation;
-// 	vec3 FinalColor = DiffuseColor.rgb * Intensity;
-
-// 	gl_FragColor = vColor * vec4(FinalColor, DiffuseColor.a);
-// }
-// ";
-
-// const DEFAULT_VERTEX_SHADER: &'static str = "#version 100
-// precision highp float;
-
-// attribute vec3 position;
-// attribute vec2 texcoord;
-// attribute vec4 color0;
-
-// varying vec2 uv;
-// varying vec4 vColor;
-// varying vec2 vTexCoord;
-
-// uniform mat4 Model;
-// uniform mat4 Projection;
-
-// void main() {
-//     gl_Position = Projection * Model * vec4(position, 1);
-//     vColor = color0;
-//     uv = texcoord;
-//     vTexCoord = texcoord;
-// }
-// ";
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1);
+    vColor = color0;
+    uv = texcoord;
+    vTexCoord = texcoord;
+}
+";
 
 pub struct Client {
     graphics_config: Config,
@@ -157,6 +108,7 @@ pub struct Client {
     debug_strings: Vec<String>,
     last_tick_resolution: (f32, f32),
     resolution_changed: bool,
+    lights_render_target: RenderTarget
 }
 
 impl Client {
@@ -252,6 +204,9 @@ impl Client {
         let world_render_target = render_target(screen_width() as u32, screen_height() as u32);
         world_render_target.texture.set_filter(Nearest);
 
+        let lights_render_target = render_target(screen_width() as u32, screen_height() as u32);
+        lights_render_target.texture.set_filter(Nearest);
+
         let normals_render_target = render_target(screen_width() as u32, screen_height() as u32);
         normals_render_target.texture.set_filter(Nearest);
 
@@ -279,6 +234,7 @@ impl Client {
         log::debug!("Connected to server!");
         log::debug!("Among us in real life");
         Self {
+            lights_render_target,
             graphics_config: Config::default(),
             normal_map_draw_commands: NormalsCommands::new(),
             debug_strings: Vec::new(),
