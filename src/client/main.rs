@@ -67,8 +67,8 @@ pub fn set() -> Icon {
 fn window_conf() -> Conf {
     let conf = Conf {
         window_title: "Interceptors".to_owned(),
-        window_width: 900,
-        window_height: 900,
+        window_width: 1920,
+        window_height: 1080,
         window_resizable: true,
         fullscreen: false,
         platform: Platform::default(),

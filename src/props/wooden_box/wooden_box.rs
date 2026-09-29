@@ -38,7 +38,7 @@ impl WoodenBox {
                 Material::Wood,
                 Some(owner),
                 "Crate".to_string(),
-                0,
+                2,
                 5.,
                 2.,
                 None,
