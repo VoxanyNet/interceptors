@@ -72,7 +72,6 @@ fn window_conf() -> Conf {
         window_resizable: true,
         fullscreen: false,
         platform: Platform::default(),
-        sample_count: 5,
         ..Default::default()
     };
 

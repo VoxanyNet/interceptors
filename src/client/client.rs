@@ -202,13 +202,13 @@ impl Client {
         ));
 
         let world_render_target = render_target(screen_width() as u32, screen_height() as u32);
-        world_render_target.texture.set_filter(Nearest);
+        //world_render_target.texture.set_filter(Nearest);
 
         let lights_render_target = render_target(screen_width() as u32, screen_height() as u32);
-        lights_render_target.texture.set_filter(Nearest);
+        //lights_render_target.texture.set_filter(Nearest);
 
         let normals_render_target = render_target(screen_width() as u32, screen_height() as u32);
-        normals_render_target.texture.set_filter(Nearest);
+        //normals_render_target.texture.set_filter(Nearest);
 
         let server = ClientIO {
             send: server_send,
@@ -946,7 +946,7 @@ impl Client {
     }
 
     fn update_world_render_target(&mut self) {
-        let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
+        let new_render_target = render_target(screen_width() as u32 * 4, screen_height() as u32 * 4);
         //new_render_target
         //.texture
         //.set_filter(macroquad::texture::FilterMode::Nearest);
@@ -958,9 +958,6 @@ impl Client {
     fn update_normals_render_target(&mut self) {
         let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
 
-        new_render_target
-            .texture
-            .set_filter(macroquad::texture::FilterMode::Nearest);
 
         self.normals_render_target = new_render_target;
     }

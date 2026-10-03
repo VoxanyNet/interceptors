@@ -26,7 +26,7 @@ impl ClientTextureLoader {
     pub fn load(&mut self, texture_path: PathBuf, bytes: &[u8]) {
         if !self.cache.contains_key(&texture_path) {
             let texture = Texture2D::from_file_with_format(bytes, None);
-            texture.set_filter(texture::FilterMode::Nearest);
+            //texture.set_filter(texture::FilterMode::Nearest);
 
             self.cache.insert(texture_path.clone(), texture);
         }

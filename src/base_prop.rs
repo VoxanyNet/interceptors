@@ -573,8 +573,8 @@ impl BaseProp {
         let destroyed_texture = Texture2D::from_image(&data);
         let destroyed_normals_texture = Texture2D::from_image(&normals_data);
 
-        destroyed_texture.set_filter(macroquad::texture::FilterMode::Nearest);
-        destroyed_normals_texture.set_filter(Nearest);
+        //destroyed_texture.set_filter(macroquad::texture::FilterMode::Nearest);
+        //destroyed_normals_texture.set_filter(Nearest);
 
         self.destroyed_texture = Some(destroyed_texture);
         self.destroyed_normals_texture = Some(destroyed_normals_texture);
