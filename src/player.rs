@@ -477,7 +477,7 @@ impl Player {
             PathBuf::from_str("assets/robo/ears.png").unwrap(),
             2,
             100.,
-            pos,
+            Pose2::from_translation(vec2(-100., -100.)),
             space,
             textures.clone(),
             2,
