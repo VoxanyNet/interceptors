@@ -4,10 +4,19 @@ use delegate::delegate;
 use macroquad::math::Rect;
 use rapier2d::{dynamics::RigidBodyHandle, geometry::ColliderHandle};
 
-use crate::{Owner, TextureLoader, TickContext, area::AreaContext, base_prop::{BaseProp, Material, PropId}, prop::Prop, prop_save::PropSave, space::Space, texture_loader::ClientTextureLoader, weapons::bullet_impact_data::BulletImpactData};
+use crate::{
+    Owner, TextureLoader, TickContext,
+    area::AreaContext,
+    base_prop::{BaseProp, Material, PropId},
+    prop::Prop,
+    prop_save::PropSave,
+    space::Space,
+    texture_loader::ClientTextureLoader,
+    weapons::bullet_impact_data::BulletImpactData,
+};
 
 pub struct BodyPartProp {
-    pub base_prop: BaseProp
+    pub base_prop: BaseProp,
 }
 
 impl BodyPartProp {
@@ -18,27 +27,27 @@ impl BodyPartProp {
         sprite_path: PathBuf,
         layer: u32,
         mass: f32,
-        scale: f32
+        scale: f32,
     ) -> Self {
         Self {
             base_prop: BaseProp::new(
-                rapier2d::dynamics::RigidBodyType::Dynamic, 
-                pos, 
-                None, 
-                Some(PropId::new()), 
-                sprite_path, 
-                Material::Metal, 
-                None, 
-                "Body part".to_string(), 
-                layer, 
-                mass, 
-                scale, 
-                None, 
-                None, 
-                false, 
-                space, 
-                textures
-            )
+                rapier2d::dynamics::RigidBodyType::Dynamic,
+                pos,
+                None,
+                Some(PropId::new()),
+                sprite_path,
+                Material::Metal,
+                None,
+                "Body part".to_string(),
+                layer,
+                mass,
+                scale,
+                None,
+                None,
+                false,
+                space,
+                textures,
+            ),
         }
     }
 }
@@ -81,5 +90,4 @@ impl Prop for BodyPartProp {
             fn set_mass(&self, space: &mut Space, new_mass: f32);
         }
     }
-
 }

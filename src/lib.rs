@@ -14,7 +14,15 @@ use ewebsock::{WsReceiver, WsSender};
 use glamx::Vec3;
 use include_dir::{Dir, include_dir};
 use macroquad::{
-    camera::{Camera2D, set_camera, set_default_camera}, color::{BLACK, Color, WHITE}, input::{KeyCode, is_key_down, is_key_released, mouse_position}, math::{Rect, Vec2, Vec4, vec2}, prelude::{Material, gl_use_default_material, gl_use_material, glam}, shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex}, text::{Font, TextParams, draw_text_ex}, texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex}, window::{clear_background, get_internal_gl},
+    camera::{Camera2D, set_camera, set_default_camera},
+    color::{BLACK, Color, WHITE},
+    input::{KeyCode, is_key_down, is_key_released, mouse_position},
+    math::{Rect, Vec2, Vec4, vec2},
+    prelude::{Material, gl_use_default_material, gl_use_material, glam},
+    shapes::{DrawRectangleParams, draw_circle, draw_line, draw_rectangle, draw_rectangle_ex},
+    text::{Font, TextParams, draw_text_ex},
+    texture::{DrawTextureParams, RenderTarget, Texture2D, draw_texture_ex},
+    window::{clear_background, get_internal_gl},
 };
 use rapier2d::{
     parry::query::Ray,
@@ -1064,7 +1072,6 @@ impl DrawCommands {
 
         let mut texture_counts: HashMap<PathBuf, u32> = HashMap::new();
 
-        
         for layer in layers {
             let commands = self.commands.get(&layer).unwrap();
 

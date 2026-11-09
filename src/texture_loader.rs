@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use fxhash::FxHashMap;
-use macroquad::texture::{self, Texture2D};
+use macroquad::texture::Texture2D;
 
 use crate::normalize_path;
 

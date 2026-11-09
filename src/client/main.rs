@@ -98,7 +98,6 @@ async fn main() {
         sdk.ready().await.unwrap();
     }
 
-
     let assets = load_assets().await;
     let mut main_menu = MainMenu::new(assets.clone()).await;
 

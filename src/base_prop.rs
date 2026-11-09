@@ -25,7 +25,7 @@ use image::GenericImageView;
 use macroquad::{
     color::{BLACK, Color, WHITE},
     math::{Rect, Vec2},
-    texture::{DrawTextureParams, FilterMode::Nearest, RenderTarget, Texture2D},
+    texture::{DrawTextureParams, RenderTarget, Texture2D},
 };
 use rapier2d::prelude::{
     ColliderBuilder, ColliderHandle, RigidBodyBuilder, RigidBodyHandle, RigidBodyType,
@@ -80,7 +80,7 @@ pub enum Material {
     Wood,
     #[default]
     None,
-    Metal
+    Metal,
 }
 
 #[derive(Clone, Debug)]
@@ -1304,9 +1304,9 @@ impl BaseProp {
         let other_collider = space.collider_set.get(other.collider_handle).unwrap();
         let other_voxels = other_collider.shape().as_voxels().unwrap();
 
-        // we need to make sure that all explicitly deleted voxels get transferred over to the new prop 
-        // but the voxels that were removed in the most recent fire don't get added to the list until 
-        // after this function is run so we needed to pass in this tick's impacted voxels so we can add it. 
+        // we need to make sure that all explicitly deleted voxels get transferred over to the new prop
+        // but the voxels that were removed in the most recent fire don't get added to the list until
+        // after this function is run so we needed to pass in this tick's impacted voxels so we can add it.
         // there is probably a better way to do this but im tired and its z and this will work
         let mut removed_voxels = other.removed_voxels.clone();
         removed_voxels.extend(impacted_voxels);

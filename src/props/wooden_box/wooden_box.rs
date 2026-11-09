@@ -1,7 +1,16 @@
 use std::{path::PathBuf, str::FromStr};
 
 use crate::{
-    Owner, TextureLoader, TickContext, area::AreaContext, base_prop::{BaseProp, Material, PropId}, base_prop_save::BasePropSave, items::{Item, item_save::ItemSave}, prop::Prop, prop_save::PropSave, props::wooden_box::wooden_box_save::WoodenBoxSave, space::Space, texture_loader::ClientTextureLoader, weapons::bullet_impact_data::BulletImpactData,
+    Owner, TextureLoader, TickContext,
+    area::AreaContext,
+    base_prop::{BaseProp, Material, PropId},
+    items::{Item, item_save::ItemSave},
+    prop::Prop,
+    prop_save::PropSave,
+    props::wooden_box::wooden_box_save::WoodenBoxSave,
+    space::Space,
+    texture_loader::ClientTextureLoader,
+    weapons::bullet_impact_data::BulletImpactData,
 };
 use delegate::delegate;
 use macroquad::math::Rect;
@@ -12,7 +21,7 @@ use rapier2d::{
 
 pub struct WoodenBox {
     pub base_prop: BaseProp,
-    pub contents: Vec<Box<dyn Item>>
+    pub contents: Vec<Box<dyn Item>>,
 }
 
 impl WoodenBox {
@@ -21,7 +30,7 @@ impl WoodenBox {
         space: &mut Space,
         owner: Owner,
         textures: TextureLoader,
-        contents: Vec<Box<dyn Item>>
+        contents: Vec<Box<dyn Item>>,
     ) -> Self {
         Self {
             base_prop: BaseProp::new(
@@ -42,42 +51,30 @@ impl WoodenBox {
                 space,
                 textures,
             ),
-            contents
+            contents,
         }
     }
 }
 
 impl Prop for WoodenBox {
-
     fn save(&self, space: &Space) -> Box<dyn PropSave> {
-        
-        
         let base_prop_save = self.base_prop.inner_save(space);
 
-        let contents: Vec<Box<dyn ItemSave>> = self.contents
-            .iter()
-            .map(|item| item.save(space))
-            .collect();
+        let contents: Vec<Box<dyn ItemSave>> =
+            self.contents.iter().map(|item| item.save(space)).collect();
 
-        Box::new(
-            WoodenBoxSave {
-                base_prop_save,
-                contents
-            }
-        )
+        Box::new(WoodenBoxSave {
+            base_prop_save,
+            contents,
+        })
     }
 
     fn tick(&mut self, area_context: &mut AreaContext, ctx: &mut TickContext) {
-
         self.base_prop.tick(area_context, ctx);
 
         if self.base_prop.despawn {
             return;
         }
-
-        
-
-
     }
     delegate! {
         to self.base_prop {

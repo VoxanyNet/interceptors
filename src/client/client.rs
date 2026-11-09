@@ -20,9 +20,18 @@ use interceptors_lib::{
     world::World,
 };
 use macroquad::{
-    camera::{Camera2D, set_camera}, color::WHITE, input::{KeyCode, is_key_down, is_key_released, show_mouse}, math::{Rect, vec2}, telemetry::{self, capture_frame}, text::draw_text, texture::{
-        DrawTextureParams, FilterMode::Nearest, RenderTarget, RenderTargetParams, build_textures_atlas, draw_texture_ex, render_target, render_target_ex,
-    }, time::draw_fps, window::{next_frame, screen_height, screen_width},
+    camera::{Camera2D, set_camera},
+    color::WHITE,
+    input::{KeyCode, is_key_down, is_key_released, show_mouse},
+    math::{Rect, vec2},
+    telemetry::{self, capture_frame},
+    text::draw_text,
+    texture::{
+        DrawTextureParams, RenderTarget, RenderTargetParams, build_textures_atlas, draw_texture_ex,
+        render_target, render_target_ex,
+    },
+    time::draw_fps,
+    window::{next_frame, screen_height, screen_width},
 };
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
 
@@ -100,8 +109,7 @@ pub struct Client {
     last_tick_resolution: (f32, f32),
     resolution_changed: bool,
     lights_render_target: RenderTarget,
-    resolution_factor: f32
-    
+    resolution_factor: f32,
 }
 
 impl Client {
@@ -194,10 +202,14 @@ impl Client {
                 .to_vec(),
         ));
 
-        let world_render_target = render_target_ex(screen_width() as u32, screen_height() as u32, RenderTargetParams {
-            sample_count: 3,
-            ..Default::default()
-        });
+        let world_render_target = render_target_ex(
+            screen_width() as u32,
+            screen_height() as u32,
+            RenderTargetParams {
+                sample_count: 3,
+                ..Default::default()
+            },
+        );
         //world_render_target.texture.set_filter(Nearest);
 
         let lights_render_target = render_target(screen_width() as u32, screen_height() as u32);
@@ -942,11 +954,15 @@ impl Client {
         }
     }
 
-    fn update_world_render_target(&mut self) {  
-
-        
-
-        let new_render_target = render_target_ex((screen_width() * self.resolution_factor) as u32, (screen_height() * self.resolution_factor) as u32, RenderTargetParams {sample_count: 3, ..Default::default()});
+    fn update_world_render_target(&mut self) {
+        let new_render_target = render_target_ex(
+            (screen_width() * self.resolution_factor) as u32,
+            (screen_height() * self.resolution_factor) as u32,
+            RenderTargetParams {
+                sample_count: 3,
+                ..Default::default()
+            },
+        );
         //new_render_target
         //.texture
         //.set_filter(macroquad::texture::FilterMode::Nearest);
@@ -957,7 +973,6 @@ impl Client {
 
     fn update_normals_render_target(&mut self) {
         let new_render_target = render_target(screen_width() as u32, screen_height() as u32);
-
 
         self.normals_render_target = new_render_target;
     }
@@ -987,12 +1002,16 @@ impl Client {
         self.measure_latency();
         self.ping();
 
-        self.debug_strings.push(format!("Res: {:?}, {:?}", (screen_width() * self.resolution_factor) as u32, (screen_height() * self.resolution_factor) as u32));
+        self.debug_strings.push(format!(
+            "Res: {:?}, {:?}",
+            (screen_width() * self.resolution_factor) as u32,
+            (screen_height() * self.resolution_factor) as u32
+        ));
 
         if is_key_released(KeyCode::U) {
             self.resolution_factor += 0.1;
             self.update_world_render_target();
-        } 
+        }
 
         if is_key_released(KeyCode::I) {
             self.resolution_factor -= 0.1;
