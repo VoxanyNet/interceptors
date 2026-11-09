@@ -8,17 +8,7 @@ use macroquad::{
 use rapier2d::dynamics::RigidBodyType;
 
 use crate::{
-    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineParameters,
-    DrawTextParameters, DrawTextureDirectParameters, Owner, SetCameraParameters, TextureLoader,
-    TickContext,
-    base_prop::{BaseProp, Material, PropId},
-    button::Button,
-    items::{Item, prop::prop_item::SimplePropItem},
-    mouse_world_pos,
-    player::Player,
-    prop::Prop,
-    rapier_to_macroquad,
-    space::Space,
+    ClearBackgroundParameters, ClientTickContext, DrawCommand, DrawLineParameters, DrawTextParameters, DrawTextureDirectParameters, Owner, SetCameraParameters, TextureLoader, TickContext, base_prop::{BaseProp, Material, PropId}, button::Button, items::{Item, simple_prop_item::SimplePropItem}, mouse_world_pos, player::Player, prop::Prop, rapier_to_macroquad, space::Space,
 };
 
 // #[derive(PartialEq, Clone, Debug, From)]

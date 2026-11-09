@@ -3,16 +3,16 @@ use std::{path::PathBuf, str::FromStr};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    TextureLoader, base_prop::Material, base_prop_save::BasePropSave, prop::Prop,
-    prop_save::PropSave, props::wooden_box::wooden_box::WoodenBox, space::Space,
+    TextureLoader, base_prop::Material, base_prop_save::BasePropSave, items::{Item, item_save::ItemSave}, prop::Prop, prop_save::PropSave, props::wooden_box::wooden_box::WoodenBox, space::Space,
 };
 
 // For props that inherit from base prop save we just keep the full base prop save
 // keeping the entire base prop save is a bit wasteful because we overwrite their values with constants when we load
 // but its worth it because there is less to maintain and update when the base prop changes
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct WoodenBoxSave {
     pub base_prop_save: BasePropSave,
+    pub contents: Vec<Box<dyn ItemSave>>
 }
 
 #[typetag::serde]
@@ -30,8 +30,14 @@ impl PropSave for WoodenBoxSave {
         base_prop_save.material = Material::Wood;
         base_prop_save.name = "Crate".to_string();
 
+        let contents: Vec<Box<dyn Item>> = self.contents
+            .iter()
+            .map(|item_save| item_save.load())
+            .collect();
+
         let wooden_box = WoodenBox {
             base_prop: base_prop_save.inner_load(space, textures),
+            contents
         };
 
         Box::new(wooden_box)

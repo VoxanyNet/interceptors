@@ -1,13 +1,7 @@
 use interceptors_lib::{
-    DrawRectangleParameters, TickContext,
-    area::Area,
-    button::Button,
-    items::{
-        Item,
-        prop::prop_item::SimplePropItem::{self},
-    },
-    player::{Facing, PlayerId},
-    weapons::{smg::weapon::SMG, weapon::weapon::WeaponOwner},
+    DrawRectangleParameters, TickContext, area::Area, button::Button, items::{
+        Item, simple_prop_item::SimplePropItem,
+    }, player::{Facing, PlayerId}, weapons::{smg::weapon::SMG, weapon::weapon::WeaponOwner},
 };
 use macroquad::{
     color::GRAY,

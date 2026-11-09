@@ -80,6 +80,7 @@ pub enum Material {
     Wood,
     #[default]
     None,
+    Metal
 }
 
 #[derive(Clone, Debug)]
@@ -213,7 +214,7 @@ impl Prop for BaseProp {
     }
 
     fn save(&self, space: &Space) -> Box<dyn PropSave> {
-        self.inner_save(space).into()
+        Box::new(self.inner_save(space))
     }
 
     fn last_ownership_change(&self) -> web_time::Instant {
@@ -788,7 +789,7 @@ impl BaseProp {
 
             ctx.send_network_packet(
                 NewProp {
-                    prop: new_prop.inner_save(space).into(),
+                    prop: Box::new(new_prop.inner_save(space)),
                     area_id,
                 }
                 .into(),
@@ -1303,7 +1304,10 @@ impl BaseProp {
         let other_collider = space.collider_set.get(other.collider_handle).unwrap();
         let other_voxels = other_collider.shape().as_voxels().unwrap();
 
-        // we need to make sure that all explicitly deleted voxels get transferred over to the new prop but the voxels that were removed in the most recent fire don't get added to the list until after this function is run so we needed to pass in this tick's impacted voxels so we can add it. there is probably a better way to do this but im tired and its z and this will work
+        // we need to make sure that all explicitly deleted voxels get transferred over to the new prop 
+        // but the voxels that were removed in the most recent fire don't get added to the list until 
+        // after this function is run so we needed to pass in this tick's impacted voxels so we can add it. 
+        // there is probably a better way to do this but im tired and its z and this will work
         let mut removed_voxels = other.removed_voxels.clone();
         removed_voxels.extend(impacted_voxels);
 
@@ -1360,7 +1364,7 @@ impl BaseProp {
             .clone()
     }
 
-    pub fn inner_save(&self, space: &Space) -> Box<dyn PropSave> {
+    pub fn inner_save(&self, space: &Space) -> BasePropSave {
         let body = space.rigid_body_set.get(self.rigid_body_handle).unwrap();
         let pos = body.position().clone();
 
@@ -1399,7 +1403,7 @@ impl BaseProp {
             sync_physics: self.sync_physics,
         };
 
-        Box::new(save)
+        save
     }
 
     fn get_voxel_world_positions(

@@ -12,7 +12,8 @@ use crate::{
 };
 
 pub mod item_save;
-pub mod prop;
+pub mod simple_prop_item;
+pub mod wooden_box_item;
 
 impl_downcast!(Item);
 

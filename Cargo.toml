@@ -55,9 +55,6 @@ path = "src/server/main.rs"
 name = "editor"
 path = "src/editor/main.rs"
 
-[[bin]]
-name = "decoration-util"
-path = "src/decoration-util/main.rs"
 
 [lib]
 name = "interceptors_lib"

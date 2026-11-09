@@ -1,5 +1,5 @@
 use core::f32;
-use std::{collections::HashMap, f32::consts::PI, mem::take, path::PathBuf, str::FromStr};
+use std::{collections::HashMap, f32::consts::PI, mem::take, path::{Path, PathBuf}, str::FromStr};
 
 use cs_utils::drain_filter;
 use glamx::{Pose2, Vec2, vec2};
@@ -12,21 +12,7 @@ use rapier2d::prelude::{ImpulseJointHandle, RevoluteJointBuilder, RigidBody, Rig
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ClientTickContext, DrawCommand, DrawRectangleParameters, DrawTextParameters, Owner,
-    TextureLoader, TickContext, angle_weapon_to_mouse,
-    area::{AreaContext, AreaId},
-    base_prop::{PropId, PropUpdateOwner},
-    body_part::BodyPart,
-    dropped_item::{DroppedItem, RemoveDroppedItemUpdate},
-    get_angle_between_rapier_points,
-    inventory::Inventory,
-    items::{Item, item_save::ItemSave},
-    mouse_world_pos, rapier_mouse_world_pos, rapier_to_macroquad,
-    space::Space,
-    tile::Tile,
-    updates::NetworkPacket,
-    uuid_u64,
-    weapons::{bullet_impact_data::BulletImpactData, weapon_type_save::WeaponTypeSave},
+    ClientTickContext, DrawCommand, DrawRectangleParameters, DrawTextParameters, Owner, TextureLoader, TickContext, angle_weapon_to_mouse, area::{AreaContext, AreaId}, base_prop::{PropId, PropUpdateOwner}, body_part::BodyPart, dropped_item::{DroppedItem, RemoveDroppedItemUpdate}, get_angle_between_rapier_points, inventory::Inventory, items::{Item, item_save::ItemSave}, mouse_world_pos, props::body_part::body_part::BodyPartProp, rapier_mouse_world_pos, rapier_to_macroquad, space::Space, tile::Tile, updates::NetworkPacket, uuid_u64, weapons::{bullet_impact_data::BulletImpactData, weapon_type_save::WeaponTypeSave},
 };
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Copy, Hash, Eq)]
@@ -451,7 +437,74 @@ impl Player {
         //ctx.camera_rect.y = ctx.camera_rect.y.min(360.)
     }
 
-    pub fn handle_bullet_impact(&mut self, _space: &Space, _bullet_impact: BulletImpactData) {}
+    pub fn handle_bullet_impact(
+        &mut self,
+        ctx: &mut TickContext,
+        area_context: &mut AreaContext
+    ) {
+ 
+        for impact in area_context.bullet_impact_queue.clone() {
+            if impact.impacted_collider == self.head.collider_handle {
+                self.handle_head_impact(ctx, area_context, impact);
+            } else if impact.impacted_collider == self.body.collider_handle {
+                self.handle_body_impact(ctx, area_context, impact);
+            } 
+        }
+    
+    }
+
+    pub fn handle_body_impact(
+        &mut self,
+        ctx: &mut TickContext,
+        area_context: &mut AreaContext,
+        impact: BulletImpactData
+    ) {
+        self.health -= impact.damage as i32;
+        
+        if self.health <= 0 {
+            self.mark_despawn();
+        }
+    }
+
+    pub fn handle_head_impact(
+        &mut self,
+        ctx: &mut TickContext,
+        area_context: &mut AreaContext,
+        impact: BulletImpactData
+    ) {
+        self.health -= impact.damage as i32;
+
+        if self.health <= 0 {
+
+            let head_pos = area_context
+                .space
+                .rigid_body_set
+                .get(self.head.body_handle)
+                .unwrap()
+                .position();
+
+            let head_mass = area_context
+                .space
+                .collider_set
+                .get(self.head.collider_handle)
+                .unwrap()
+                .mass();
+
+            let body_part_prop = BodyPartProp::new(
+                *head_pos, 
+                area_context.space, 
+                ctx.textures(), 
+                PathBuf::from_str("assets/robo/head.png").unwrap(), 
+                2, 
+                head_mass, 
+                2.
+            );
+            area_context.props.push(
+                Box::new(body_part_prop)
+            );
+            self.mark_despawn();
+        }
+    }
 
     pub fn set_velocity(&mut self, velocity: RigidBodyVelocity<f32>, space: &mut Space) {
         space

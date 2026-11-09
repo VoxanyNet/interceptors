@@ -6,19 +6,7 @@ use std::{
 
 use glamx::{Pose2, Vec2, vec2};
 use interceptors_lib::{
-    DrawCommands, EditorMode, EditorTickContext, NormalsCommands, Prefabs, TickContext,
-    area::{Area, AreaSave},
-    clip::Clip,
-    decoration::Decoration,
-    dropped_item::DroppedItem,
-    editor_context_menu::EditorContextMenu,
-    font_loader::FontLoader,
-    items::prop::prop_item::SimplePropItem,
-    load_assets, macroquad_to_rapier,
-    material_loader::MaterialLoader,
-    mouse_world_pos, rapier_mouse_world_pos, rapier_to_macroquad,
-    selectable_object_id::{SelectableObject, SelectableObjectId},
-    texture_loader::ClientTextureLoader,
+    DrawCommands, EditorMode, EditorTickContext, NormalsCommands, Prefabs, TickContext, area::{Area, AreaSave}, clip::Clip, decoration::Decoration, dropped_item::DroppedItem, editor_context_menu::EditorContextMenu, font_loader::FontLoader, items::simple_prop_item::SimplePropItem, load_assets, macroquad_to_rapier, material_loader::MaterialLoader, mouse_world_pos, rapier_mouse_world_pos, rapier_to_macroquad, selectable_object_id::{SelectableObject, SelectableObjectId}, texture_loader::ClientTextureLoader,
 };
 use log::info;
 use macroquad::{

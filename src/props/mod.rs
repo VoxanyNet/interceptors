@@ -1,4 +1,5 @@
 pub mod wooden_box;
+pub mod body_part;
 
 // There are many layers to emulating objects in rust
 // Dynamic dispatch (different functions called depending on the underlying type)

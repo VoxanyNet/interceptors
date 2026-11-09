@@ -6,30 +6,7 @@ use noise::{NoiseFn, Perlin};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ClientId, ClientTickContext, Light, Owner, Prefabs, SwapIter, TextureLoader, TickContext,
-    ambiance::{Ambiance, AmbianceSave},
-    background::{Background, BackgroundSave},
-    base_prop::{NewProp, PropId},
-    bullet_trail::BulletTrail,
-    clip::{Clip, ClipSave},
-    compound_test::CompoundTest,
-    computer::Computer,
-    decoration::{Decoration, DecorationSave},
-    dissolved_pixel::DissolvedPixel,
-    dropped_item::{DroppedItem, DroppedItemSave},
-    enemy::{Enemy, EnemySave, NewEnemyUpdate},
-    player::{Facing, NewPlayer, Player, PlayerSave},
-    prop::Prop,
-    prop_save::PropSave,
-    props::wooden_box::wooden_box::WoodenBox,
-    rapier_mouse_world_pos,
-    selectable_object_id::{SelectableObject, SelectableObjectId},
-    sound_loader::SoundLoader,
-    space::Space,
-    tile::{Tile, TileSave},
-    updates::NetworkPacket,
-    uuid_u64,
-    weapons::{
+    ClientId, ClientTickContext, Light, Owner, Prefabs, SwapIter, TextureLoader, TickContext, ambiance::{Ambiance, AmbianceSave}, background::{Background, BackgroundSave}, base_prop::{NewProp, PropId}, bullet_trail::BulletTrail, clip::{Clip, ClipSave}, compound_test::CompoundTest, computer::Computer, decoration::{Decoration, DecorationSave}, dissolved_pixel::DissolvedPixel, dropped_item::{DroppedItem, DroppedItemSave}, enemy::{Enemy, EnemySave, NewEnemyUpdate}, player::{Facing, NewPlayer, Player, PlayerSave}, prop::Prop, prop_save::PropSave, props::wooden_box::wooden_box::WoodenBox, rapier_mouse_world_pos, selectable_object_id::{SelectableObject, SelectableObjectId}, sound_loader::SoundLoader, space::Space, tile::{Tile, TileSave}, updates::NetworkPacket, uuid_u64, weapons::{
         bullet_impact_data::BulletImpactData, smg::weapon::SMG, weapon::weapon::WeaponOwner,
     },
 };
@@ -574,11 +551,13 @@ impl Area {
             let mouse_pos = rapier_mouse_world_pos(&ctx.camera_rect);
             let spawn_pos = Pose2::new(mouse_pos, 0.);
 
+
             let new_prop = WoodenBox::new(
                 spawn_pos,
                 &mut self.space,
                 Owner::ClientId(*ctx.client_id),
                 TextureLoader::Client(ctx.textures),
+                vec![]
             );
 
             ctx.network_io
@@ -805,23 +784,6 @@ impl Area {
         }
     }
 
-    fn handle_player_bullet_impacts(
-        &mut self,
-        _ctx: &mut TickContext,
-        bullet_impact_queue: &Vec<BulletImpactData>,
-    ) {
-        for player in &mut self.players {
-            let body_collider = player.body.collider_handle;
-            let head_collider = player.head.collider_handle;
-
-            for impact in bullet_impact_queue.iter().filter(|intersection| {
-                intersection.impacted_collider == body_collider
-                    || intersection.impacted_collider == head_collider
-            }) {
-                player.handle_bullet_impact(&self.space, impact.clone());
-            }
-        }
-    }
 
     fn handle_enemy_bullet_impacts(
         &mut self,
@@ -932,8 +894,7 @@ impl Area {
         // i like writing comments because rust analyzer cant yell at me here
         let bullet_impact_queue = self.bullet_impact_queue.clone();
         self.bullet_impact_queue.clear();
-
-        self.handle_player_bullet_impacts(ctx, &bullet_impact_queue);
+        
         self.handle_enemy_bullet_impacts(ctx, &bullet_impact_queue);
         self.handle_prop_bullet_impacts(ctx, &bullet_impact_queue);
     }
