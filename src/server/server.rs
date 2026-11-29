@@ -9,7 +9,7 @@ use interceptors_lib::{
     dissolved_pixel::DissolvedPixel,
     dropped_item::DroppedItem,
     enemy::Enemy,
-    load_assets_server, load_prefabs,
+    load_assets_server, 
     player::{ItemSlot, Player},
     updates::{LoadArea, NetworkPacket, PlayerDespawnUpdate},
     world::World,
@@ -20,7 +20,6 @@ use tungstenite::Message;
 
 pub struct Server {
     world: World,
-    prefabs: Prefabs,
     last_tick: web_time::Instant,
     last_tick_duration: web_time::Duration,
     network_io: ServerIO,
@@ -40,9 +39,7 @@ impl Server {
         let forest_save: AreaSave =
             serde_json::from_str(&read_to_string("areas/new_area.json").unwrap()).unwrap();
 
-        let prefabs = load_prefabs();
-
-        let forest = Area::from_save(forest_save, None, &prefabs, (&assets.textures).into());
+        let forest = Area::from_save(forest_save, None, (&assets.textures).into());
 
         //forest.generate_terrain(0);
 
@@ -56,7 +53,6 @@ impl Server {
             world,
             total_bits_sent: 0,
             previous_tick_connected_clients: Vec::new(),
-            prefabs,
             assets,
         }
     }
@@ -336,7 +332,6 @@ impl Server {
                     area.dropped_items.push(DroppedItem::from_save(
                         update.dropped_item.clone(),
                         &mut area.space,
-                        &self.prefabs,
                         (&self.assets.textures).into(),
                     ));
 

@@ -87,7 +87,6 @@ pub struct Client {
     last_tick: web_time::Instant,
     latency: web_time::Duration,
     last_ping_sample: web_time::Instant,
-    prefab_data: Prefabs,
     render_target: RenderTarget,
     // each light layer gets a render target for its normals
     normals_render_target: RenderTarget,
@@ -272,7 +271,6 @@ impl Client {
             last_tick_duration: web_time::Duration::from_millis(1),
             latency: web_time::Duration::from_millis(1),
             last_ping_sample: web_time::Instant::now(),
-            prefab_data: assets.prefabs,
             render_target: world_render_target,
             screen_shake: ScreenShakeParameters::default(None, None),
             start: web_time::Instant::now(),
@@ -467,7 +465,6 @@ impl Client {
                     self.world.areas.push(Area::from_save(
                         load_area.area,
                         Some(load_area.id),
-                        &self.prefab_data,
                         (&self.textures).into(),
                     ));
                 }
@@ -682,7 +679,6 @@ impl Client {
                     area.dropped_items.push(DroppedItem::from_save(
                         update.dropped_item,
                         &mut area.space,
-                        &self.prefab_data,
                         (&self.textures).into(),
                     ));
                 }
@@ -1054,7 +1050,6 @@ impl Client {
             last_tick_duration: &self.last_tick_duration,
             client_id: &self.client_id,
             camera_rect: &mut self.camera_rect,
-            prefabs: &self.prefab_data,
             screen_shake: &mut self.screen_shake,
             sounds: &mut self.sounds,
             textures: &self.textures,
@@ -1158,7 +1153,6 @@ impl Client {
             last_tick_duration: &mut self.last_tick_duration,
             client_id: &mut self.client_id,
             camera_rect: &mut self.camera_rect,
-            prefabs: &mut self.prefab_data,
             screen_shake: &mut self.screen_shake,
             sounds: &mut self.sounds,
             textures: &mut self.textures,
@@ -1230,7 +1224,6 @@ impl Client {
             last_tick_duration: &mut self.last_tick_duration,
             client_id: &mut self.client_id,
             camera_rect: &mut self.camera_rect,
-            prefabs: &mut self.prefab_data,
             screen_shake: &mut self.screen_shake,
             sounds: &mut self.sounds,
             textures: &mut self.textures,

@@ -1344,7 +1344,6 @@ pub struct ClientTickContext<'a> {
     pub last_tick_duration: &'a web_time::Duration,
     pub client_id: &'a ClientId,
     pub camera_rect: &'a mut Rect,
-    pub prefabs: &'a Prefabs,
     pub screen_shake: &'a mut ScreenShakeParameters,
     pub sounds: &'a mut SoundLoader,
     pub textures: &'a ClientTextureLoader,
@@ -1592,13 +1591,11 @@ pub struct Assets {
     pub sounds: SoundLoader,
     pub fonts: FontLoader,
     pub textures: ClientTextureLoader,
-    pub prefabs: Prefabs,
     pub material_loader: MaterialLoader,
 }
 
 pub struct ServerAssets {
     pub textures: ServerTextureLoader,
-    pub prefabs: Prefabs,
 }
 
 pub fn load_materials() -> MaterialLoader {
@@ -1645,40 +1642,12 @@ pub fn load_materials() -> MaterialLoader {
     material_loader
 }
 
-pub fn load_prefabs() -> Prefabs {
-    let mut prefab_loader = Prefabs::new();
-
-    let prefabs = include_dir!("prefabs");
-
-    let glob = "**/*";
-
-    for prefab in prefabs.find(glob).unwrap() {
-        let path = prefab.path().to_path_buf();
-
-        let prefab = match prefab.as_file() {
-            Some(prefab) => prefab,
-            None => continue,
-        };
-
-        let data = prefab.contents();
-
-        if path.extension().unwrap() == "json" {
-            prefab_loader.load_prefab_data(
-                "prefabs/".to_string() + &path.to_string_lossy().to_string(),
-                data,
-            );
-        }
-    }
-
-    prefab_loader
-}
 
 const ASSETS: Dir<'static> = include_dir!("assets");
 
 /// This is incomplete and currently only load textures and prefabs
 pub fn load_assets_server() -> ServerAssets {
     let mut textures = ServerTextureLoader::new();
-    let prefabs = load_prefabs();
 
     let glob = "**/*";
 
@@ -1708,7 +1677,7 @@ pub fn load_assets_server() -> ServerAssets {
 
     log::info!("Finished loading {} assets", asset_count);
 
-    ServerAssets { textures, prefabs }
+    ServerAssets { textures }
 }
 
 pub async fn load_assets() -> Assets {
@@ -1716,7 +1685,6 @@ pub async fn load_assets() -> Assets {
     let mut fonts = FontLoader::new();
     let mut textures = ClientTextureLoader::new();
 
-    let prefabs = load_prefabs();
     let materials = load_materials();
 
     let glob = "**/*";
@@ -1799,7 +1767,6 @@ pub async fn load_assets() -> Assets {
         sounds,
         fonts,
         textures,
-        prefabs,
         material_loader: materials,
     }
 }

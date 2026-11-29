@@ -66,7 +66,6 @@ impl DroppedItem {
     pub fn from_save(
         save: DroppedItemSave,
         space: &mut Space,
-        _prefabs: &Prefabs,
         _textures: TextureLoader,
     ) -> Self {
         let item = save.item.load();

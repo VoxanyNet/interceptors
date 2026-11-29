@@ -53,7 +53,6 @@ pub struct AreaEditor {
     cursor: macroquad::math::Vec2,
     clip_point_1: Option<Vec2>,
     clip_point_2: Option<Vec2>,
-    prefab_data: Prefabs,
     fonts: FontLoader,
     selected_objects: Vec<SelectableObjectId>,
     ui: EditorModeSelectUI,
@@ -468,7 +467,6 @@ impl AreaEditor {
             area: Area::from_save(
                 area_save.clone(),
                 None,
-                &assets.prefabs,
                 (&assets.textures).into(),
             ),
             textures: assets.textures,
@@ -485,7 +483,6 @@ impl AreaEditor {
             clip_point_1: None,
             clip_point_2: None,
             previous_cursor: macroquad::math::Vec2::ZERO,
-            prefab_data: assets.prefabs,
             fonts: assets.fonts,
             selected_objects: Vec::new(),
             ui: EditorModeSelectUI::new(),
@@ -1146,7 +1143,6 @@ impl AreaEditor {
                 self.area = Area::from_save(
                     checkpoint,
                     Some(area_id),
-                    &self.prefab_data,
                     (&self.textures).into(),
                 );
             }

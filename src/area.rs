@@ -937,7 +937,6 @@ impl Area {
     pub fn from_save(
         save: AreaSave,
         id: Option<AreaId>,
-        prefabs: &Prefabs,
         textures: TextureLoader,
     ) -> Self {
         let mut space = Space::new();
@@ -980,7 +979,6 @@ impl Area {
             dropped_items.push(DroppedItem::from_save(
                 dropped_item_save,
                 &mut space,
-                prefabs,
                 textures.clone(),
             ));
         }
