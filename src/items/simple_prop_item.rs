@@ -38,6 +38,13 @@ impl Item for SimplePropItem {
         true
     }
 
+    fn clone_item(
+        &self
+    ) -> Box<dyn Item>
+    {
+        Box::new(self.clone())
+    }
+
     fn as_weapon(&self) -> Option<&dyn crate::weapons::Weapon> {
         None
     }

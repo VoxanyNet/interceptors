@@ -1,9 +1,37 @@
+use std::{path::PathBuf, str::FromStr};
+
+use macroquad::math::Vec2;
 use serde::{Deserialize, Serialize};
 
-use crate::items::{Item, item_save::ItemSave};
+use crate::{draw_preview, items::{Item, item_save::ItemSave}};
 
 pub struct WoodenBoxItem {
     pub contents: Vec<Box<dyn Item>>,
+}
+
+impl PartialEq for WoodenBoxItem {
+    fn eq(&self, other: &Self) -> bool {
+
+        for (index, item) in self.contents.iter().enumerate() {
+            
+            // other wooden box must have an item in the same slot, short circuit
+            let Some(other_item) = other.contents.get(index) else {
+                return false
+            };
+
+            if item.same(other_item.as_ref()) {
+                // item is the same as the other item, check the next one
+                continue;
+
+            } else {
+                // items are not the same, short circuit
+                return false
+            }
+        }
+
+        // all items passed the check, this wooden box's contents are identical
+        return true
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -29,6 +57,24 @@ impl Item for WoodenBoxItem {
         false
     }
 
+    fn clone_item(
+        &self
+    ) -> Box<dyn Item>
+    {
+        let cloned_contents: Vec<Box<dyn Item>> = self
+            .contents
+            .iter()
+            .map(|item| item.clone_item())
+            .collect();
+
+        let cloned_wooden_box = WoodenBoxItem {
+            contents: cloned_contents
+        };
+
+        Box::new(cloned_wooden_box)
+        
+    }
+
     fn save(&self, space: &crate::space::Space) -> Box<dyn ItemSave> {
         let contents_save: Vec<Box<dyn ItemSave>> =
             self.contents.iter().map(|item| item.save(space)).collect();
@@ -40,14 +86,27 @@ impl Item for WoodenBoxItem {
 
     fn draw_preview(
         &self,
-        _ctx: &mut crate::TickContext,
-        _size: f32,
-        _layer: u32,
-        _draw_pos: macroquad::prelude::Vec2,
-        _color: Option<macroquad::prelude::Color>,
-        _rotation: f32,
+        ctx: &mut crate::TickContext,
+        size: f32,
+        layer: u32,
+        draw_pos: macroquad::prelude::Vec2,
+        color: Option<macroquad::prelude::Color>,
+        rotation: f32,
     ) {
-        todo!()
+
+        for (index, item) in self.contents.iter().enumerate() {
+            
+            let item_preview_draw_pos = Vec2 {
+                x: draw_pos.x + (index as f32 * size),
+                y: draw_pos.y - size,
+            };
+
+            let item_preview_size = size / 2.;
+            
+            item.draw_preview(ctx, item_preview_size, layer, item_preview_draw_pos, color, rotation);
+        }
+
+        draw_preview(ctx, size, draw_pos, color, rotation, &PathBuf::from_str("assets/box2.png").unwrap(), layer);
     }
 
     fn use_released(
@@ -68,8 +127,12 @@ impl Item for WoodenBoxItem {
         todo!()
     }
 
-    fn same(&self, _other: &dyn Item) -> bool {
-        todo!()
+    fn same(&self, other: &dyn Item) -> bool {
+        if let Some(other_concrete) = other.downcast_ref::<WoodenBoxItem>() {
+            other_concrete == self
+        } else {
+            false
+        }
     }
 
     fn as_weapon(&self) -> Option<&dyn crate::weapons::Weapon> {

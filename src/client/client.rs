@@ -1,5 +1,6 @@
-use std::{collections::HashMap, process::exit};
+use std::{collections::HashMap, process::exit, thread::sleep, time::Duration};
 
+use ambisonic::{Ambisonic, AmbisonicBuilder, SoundController, rodio};
 use glamx::Pose2;
 use interceptors_lib::{
     Assets, ClientIO, ClientId, ClientTickContext, Config, DrawCommands, NormalsCommands, Owner,
@@ -20,18 +21,10 @@ use interceptors_lib::{
     world::World,
 };
 use macroquad::{
-    camera::{Camera2D, set_camera},
-    color::WHITE,
-    input::{KeyCode, is_key_down, is_key_released, show_mouse},
-    math::{Rect, vec2},
-    telemetry::{self, capture_frame},
-    text::draw_text,
-    texture::{
+    camera::{Camera2D, set_camera}, color::WHITE, input::{KeyCode, is_key_down, is_key_released, show_mouse}, math::{Rect, vec2}, miniquad::window::set_fullscreen, telemetry::{self, capture_frame}, text::draw_text, texture::{
         DrawTextureParams, RenderTarget, RenderTargetParams, build_textures_atlas, draw_texture_ex,
         render_target, render_target_ex,
-    },
-    time::draw_fps,
-    window::{next_frame, screen_height, screen_width},
+    }, time::draw_fps, window::{next_frame, screen_height, screen_width},
 };
 use rapier2d::{geometry::VoxelData, math::Vector, prelude::SharedShape};
 
@@ -80,6 +73,7 @@ void main() {
 ";
 
 pub struct Client {
+    ambisonic: Ambisonic,
     graphics_config: Config,
     packets_sent: i32,
     last_network_flush: web_time::Instant,
@@ -110,6 +104,8 @@ pub struct Client {
     resolution_changed: bool,
     lights_render_target: RenderTarget,
     resolution_factor: f32,
+    fullscreen: bool,
+    test_sound: Option<SoundController>
 }
 
 impl Client {
@@ -202,9 +198,11 @@ impl Client {
                 .to_vec(),
         ));
 
+        
+        // i dont know why multiplying the res by 1.8 makes it look so much better
         let world_render_target = render_target_ex(
-            screen_width() as u32,
-            screen_height() as u32,
+        (screen_width() * 1.8) as u32,
+            (screen_height() * 1.8) as u32,
             RenderTargetParams {
                 sample_count: 3,
                 ..Default::default()
@@ -239,9 +237,23 @@ impl Client {
 
         set_camera(&camera);
 
+        let scene = AmbisonicBuilder::default().build();
+        let source = rodio::source::SineWave::new(100);
+        //let mut sound = scene.play_at(source, [0.0, 0.0, 0.0]);
+
+        // move sound from right to left
+        //sound.set_velocity([-.0, 0.0, 0.0]);
+        // for i in 0..1000 {
+        //     sound.adjust_position([50.0 - i as f32 / 10.0, 1.0, 0.0]);
+        //     //sleep(Duration::from_millis(10));
+        // }
+        //sound.set_velocity([0.0, 0.0, 0.0]);
+
         log::debug!("Connected to server!");
         log::debug!("Among us in real life");
         Self {
+            test_sound: None,
+            fullscreen: false,
             resolution_factor: 1.,
             lights_render_target,
             graphics_config: Config::default(),
@@ -271,6 +283,8 @@ impl Client {
             last_network_flush: web_time::Instant::now(),
             last_tick_resolution: (screen_width(), screen_height()),
             resolution_changed: false,
+            ambisonic: AmbisonicBuilder::default().build()
+
         }
     }
 }
@@ -956,8 +970,8 @@ impl Client {
 
     fn update_world_render_target(&mut self) {
         let new_render_target = render_target_ex(
-            (screen_width() * self.resolution_factor) as u32,
-            (screen_height() * self.resolution_factor) as u32,
+            (screen_width() * 1.8) as u32,
+            (screen_height() * 1.8) as u32,
             RenderTargetParams {
                 sample_count: 3,
                 ..Default::default()
@@ -996,11 +1010,24 @@ impl Client {
         self.last_tick_resolution = current_tick_resolution;
     }
 
+    
+    fn fullscreen_toggle(&mut self) {
+        if is_key_released(KeyCode::Escape) {
+
+            self.fullscreen = !self.fullscreen;
+
+            set_fullscreen(self.fullscreen);
+            
+        }
+    }
     pub fn tick(&mut self) {
+        self.fullscreen_toggle();
         self.check_for_resolution_change();
         self.update_render_targets_to_match_screen_resolution();
         self.measure_latency();
         self.ping();
+
+    
 
         self.debug_strings.push(format!(
             "Res: {:?}, {:?}",
@@ -1008,15 +1035,15 @@ impl Client {
             (screen_height() * self.resolution_factor) as u32
         ));
 
-        if is_key_released(KeyCode::U) {
-            self.resolution_factor += 0.1;
-            self.update_world_render_target();
-        }
+        // if is_key_released(KeyCode::U) {
+        //     self.resolution_factor += 0.1;
+        //     self.update_world_render_target();
+        // }
 
-        if is_key_released(KeyCode::I) {
-            self.resolution_factor -= 0.1;
-            self.update_world_render_target();
-        }
+        // if is_key_released(KeyCode::I) {
+        //     self.resolution_factor -= 0.1;
+        //     self.update_world_render_target();
+        // }
 
         let ctx = ClientTickContext {
             normal_map_draw_commands: &mut self.normal_map_draw_commands,

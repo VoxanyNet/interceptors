@@ -39,13 +39,12 @@ use rapier2d::prelude::{ColliderBuilder, PointQuery, RigidBodyBuilder, RigidBody
 use crate::{
     editor_input_context::EditorInputContext, editor_mode_select_ui::EditorModeSelectUI,
     editor_ui_tick_context::EditorUITickContext, layer_toggle_ui::LayerToggleUI,
-    new_spawner::NewSpawner, spawner::Spawner,
+    new_spawner::NewSpawner
 };
 
 pub struct AreaEditor {
     area: Area,
     textures: ClientTextureLoader,
-    spawner: Spawner,
     new_spawner: NewSpawner,
     selected_mode: usize,
     mode_options: Vec<EditorMode>,
@@ -433,8 +432,6 @@ impl AreaEditor {
     pub async fn new(area_path: String) -> Self {
         let assets = load_assets().await;
 
-        let spawner = Spawner::new().await;
-
         let camera_rect = Rect {
             x: 0.,
             y: 0.,
@@ -475,7 +472,6 @@ impl AreaEditor {
                 (&assets.textures).into(),
             ),
             textures: assets.textures,
-            spawner,
             new_spawner: NewSpawner::new(),
             selected_mode: 0,
             mode_options: vec![
@@ -512,7 +508,7 @@ impl AreaEditor {
     pub fn update_input_context(&mut self) {
         if self.ui.hovered() {
             self.input_context = EditorInputContext::EditorModeMenu
-        } else if self.spawner.hovered() {
+        } else if self.new_spawner.hovered() {
             self.input_context = EditorInputContext::SpawnerMenu
         } else {
             self.input_context = EditorInputContext::World;
@@ -588,7 +584,7 @@ impl AreaEditor {
             return;
         }
 
-        let bounding_box = self.spawner.get_snapping_bounding_box(self.cursor);
+        let bounding_box = self.new_spawner.get_snapping_bounding_box(self.cursor);
 
         if let Some(bounding_box) = bounding_box {
             for decoration in &self.area.decorations {
@@ -839,9 +835,9 @@ impl AreaEditor {
 
         self.area.draw(&mut ctx);
 
-        if current_mode == EditorMode::PrefabPlacement {
-            self.spawner.draw_preview_spawn(&mut ctx);
-        }
+        // if current_mode == EditorMode::PrefabPlacement {
+        //     self.spawner.draw_preview_spawn(&mut ctx);
+        // }
 
         // need to move everything over to the new drawing system eventually!
         self.draw_commands
@@ -926,14 +922,7 @@ impl AreaEditor {
     fn mode_prefab_placement_tick(&mut self) {
         let rapier_cursor = self.rapier_cursor();
 
-        self.spawner.tick(
-            &mut self.area,
-            &self.camera_rect,
-            self.cursor,
-            rapier_cursor,
-            self.input_context,
-            &self.textures,
-        );
+        self.new_spawner.tick(&mut self.area);
     }
 
     fn mode_set_spawnpoint_tick(&mut self) {}

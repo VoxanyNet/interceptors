@@ -1,0 +1,117 @@
+{
+  "type": "WoodenBoxSave",
+  "base_prop_save": {
+    "scale": 2.0,
+    "pos": {
+      "rotation": {
+        "re": 1.0,
+        "im": 0.0
+      },
+      "translation": [
+        455.03125,
+        287.08588
+      ]
+    },
+    "mass": 5.0,
+    "sprite_path": "assets/box2.png",
+    "id": {
+      "id": 1480432034060641008
+    },
+    "owner": {
+      "ClientId": {
+        "id": 12642381393982164850
+      }
+    },
+    "material": "Wood",
+    "name": "Crate",
+    "layer": 2,
+    "voxels": null,
+    "rigid_body_type": "Dynamic",
+    "removed_voxels": [],
+    "lifespan": null,
+    "sync_physics": true
+  },
+  "contents": [
+    {
+      "type": "WoodenBoxItemSave",
+      "contents": [
+        {
+          "type": "WoodenBoxItemSave",
+          "contents": [
+            {
+              "type": "WeaponSave",
+              "mass": 1.0,
+              "texture_size": [
+                26.0,
+                16.0
+              ],
+              "sprite": "assets\\smg.png",
+              "owner": {
+                "Player": {
+                  "id": 2220054332612073499
+                }
+              },
+              "scale": 2.0,
+              "fire_sound_path": "assets\\sounds\\smg\\smg_middle.wav",
+              "x_screen_shake_frequency": 20.0,
+              "x_screen_shake_intensity": 10.0,
+              "y_screen_shake_frequency": 0.0,
+              "y_screen_shake_intensity": 0.0,
+              "shell_sprite": null,
+              "rounds": 2000,
+              "capacity": 2000,
+              "reserve_capacity": 2400,
+              "reload_duration": 0.7,
+              "base_damage": 10.0,
+              "knockback": 100000.0,
+              "fire_cooldown": {
+                "secs": 0,
+                "nanos": 5000000
+              },
+              "hold_fire_begin_sound_path": "assets\\sounds\\smg\\smg_start.wav",
+              "hold_fire_end_sound_path": "assets\\sounds\\smg\\smg_end.wav"
+            }
+          ]
+        },
+        {
+          "type": "WoodenBoxItemSave",
+          "contents": [
+            {
+              "type": "WeaponSave",
+              "mass": 1.0,
+              "texture_size": [
+                26.0,
+                16.0
+              ],
+              "sprite": "assets\\smg.png",
+              "owner": {
+                "Player": {
+                  "id": 2220054332612073499
+                }
+              },
+              "scale": 2.0,
+              "fire_sound_path": "assets\\sounds\\smg\\smg_middle.wav",
+              "x_screen_shake_frequency": 20.0,
+              "x_screen_shake_intensity": 10.0,
+              "y_screen_shake_frequency": 0.0,
+              "y_screen_shake_intensity": 0.0,
+              "shell_sprite": null,
+              "rounds": 2000,
+              "capacity": 2000,
+              "reserve_capacity": 2400,
+              "reload_duration": 0.7,
+              "base_damage": 10.0,
+              "knockback": 100000.0,
+              "fire_cooldown": {
+                "secs": 0,
+                "nanos": 5000000
+              },
+              "hold_fire_begin_sound_path": "assets\\sounds\\smg\\smg_start.wav",
+              "hold_fire_end_sound_path": "assets\\sounds\\smg\\smg_end.wav"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

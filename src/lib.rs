@@ -63,7 +63,6 @@ pub mod enemy;
 pub mod font_loader;
 pub mod inventory;
 pub mod machine_gun;
-pub mod phone;
 pub mod player;
 pub mod screen_shake;
 pub mod sound_loader;
@@ -1225,7 +1224,7 @@ impl DrawCommands {
                                 font_scale: 1.,
                                 font_scale_aspect: 1.,
                                 rotation: params.rotation.unwrap_or_default(),
-                                color: params.color.unwrap_or_default(),
+                                color: params.color.unwrap_or(BLACK),
                             },
                         );
 

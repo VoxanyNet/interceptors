@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf, str::FromStr};
+use std::{collections::HashMap, fs::write, path::PathBuf, str::FromStr};
 
 use glamx::{Pose2, Vec2};
 use macroquad::input::{KeyCode, is_key_down, is_key_released};
@@ -6,30 +6,7 @@ use noise::{NoiseFn, Perlin};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ClientId, ClientTickContext, Light, Owner, Prefabs, SwapIter, TextureLoader, TickContext,
-    ambiance::{Ambiance, AmbianceSave},
-    background::{Background, BackgroundSave},
-    base_prop::{NewProp, PropId},
-    bullet_trail::BulletTrail,
-    clip::{Clip, ClipSave},
-    compound_test::CompoundTest,
-    computer::Computer,
-    decoration::{Decoration, DecorationSave},
-    dissolved_pixel::DissolvedPixel,
-    dropped_item::{DroppedItem, DroppedItemSave},
-    enemy::{Enemy, EnemySave, NewEnemyUpdate},
-    player::{Facing, NewPlayer, Player, PlayerSave},
-    prop::Prop,
-    prop_save::PropSave,
-    props::wooden_box::wooden_box::WoodenBox,
-    rapier_mouse_world_pos,
-    selectable_object_id::{SelectableObject, SelectableObjectId},
-    sound_loader::SoundLoader,
-    space::Space,
-    tile::{Tile, TileSave},
-    updates::NetworkPacket,
-    uuid_u64,
-    weapons::{
+    ClientId, ClientTickContext, Light, Owner, Prefabs, SwapIter, TextureLoader, TickContext, ambiance::{Ambiance, AmbianceSave}, background::{Background, BackgroundSave}, base_prop::{NewProp, PropId}, bullet_trail::BulletTrail, clip::{Clip, ClipSave}, compound_test::CompoundTest, computer::Computer, decoration::{Decoration, DecorationSave}, dissolved_pixel::DissolvedPixel, dropped_item::{DroppedItem, DroppedItemSave}, enemy::{Enemy, EnemySave, NewEnemyUpdate}, items::{Item, simple_prop_item::SimplePropItem, wooden_box_item::WoodenBoxItem}, player::{Facing, NewPlayer, Player, PlayerId, PlayerSave}, prop::Prop, prop_save::PropSave, props::wooden_box::wooden_box::WoodenBox, rapier_mouse_world_pos, selectable_object_id::{SelectableObject, SelectableObjectId}, sound_loader::SoundLoader, space::Space, tile::{Tile, TileSave}, updates::NetworkPacket, uuid_u64, weapons::{
         bullet_impact_data::BulletImpactData, smg::weapon::SMG, weapon::weapon::WeaponOwner,
     },
 };
@@ -574,13 +551,40 @@ impl Area {
             let mouse_pos = rapier_mouse_world_pos(&ctx.camera_rect);
             let spawn_pos = Pose2::new(mouse_pos, 0.);
 
+        
+            let smg = SMG::new(
+                WeaponOwner::Player(PlayerId::new()), // weapon owners are actually irrelevant. They are ticked by the Player when they are in their inventory. They are never ticked outside that context. When weapons are dropped they exist as a DroppedItem which will have their own ticking behaviour
+                None, // this is also never used, the player's rigid body handle is passed in the equip method
+                Facing::Left // also stupid
+            );
+            let cool_wooden_box = WoodenBoxItem {
+                contents: vec![
+                    Box::new(smg),
+                ],
+            };
+            
+            // wooden box with two wooden boxes inside that themselves contain an smg
+            let cooler_wooden_box = WoodenBoxItem {
+                contents: vec![
+                    cool_wooden_box.clone_item(),
+                    cool_wooden_box.clone_item()
+                ],
+            };
+
+            println!("{}", cooler_wooden_box.clone_item().same(cooler_wooden_box.clone_item().as_ref()));
+
+            println!("{}", cool_wooden_box.clone_item().same(cooler_wooden_box.clone_item().as_ref()));
+            
+            // this is epic
             let new_prop = WoodenBox::new(
                 spawn_pos,
                 &mut self.space,
                 Owner::ClientId(*ctx.client_id),
                 TextureLoader::Client(ctx.textures),
-                vec![],
+                vec![Box::new(cooler_wooden_box)],
             );
+
+            
 
             ctx.network_io
                 .send_network_packet(NetworkPacket::NewProp(NewProp {

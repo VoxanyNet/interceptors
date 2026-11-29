@@ -25,6 +25,7 @@ pub struct LMG {
 impl Item for LMG {
     delegate! {
         to self.weapon_base {
+            fn clone_item(&self) -> Box<dyn Item>;
             fn as_weapon_mut(&mut self) -> Option<&mut dyn Weapon>;
             fn as_weapon(&self) -> Option<&dyn crate::weapons::Weapon>;
             fn use_released(&mut self, ctx: &mut TickContext, area_context: &mut AreaContext, weapon_owner_context: &mut ItemOwnerContext) -> ConsumedStatus;

@@ -507,6 +507,14 @@ impl BaseProp {
         self.name.clone()
     }
 
+    pub fn position(&self, space: &Space) -> Pose2 {
+        *space
+            .rigid_body_set
+            .get(self.rigid_body_handle)
+            .unwrap()
+            .position()
+    }
+
     pub fn mark_despawn(&mut self) {
         self.despawn = true;
     }

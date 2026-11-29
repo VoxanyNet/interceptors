@@ -34,6 +34,10 @@ pub trait Item: Downcast {
         rotation: f32,
     );
 
+    fn clone_item(
+        &self
+    ) -> Box<dyn Item>;
+
     fn use_released(
         &mut self,
         ctx: &mut TickContext,

@@ -1,19 +1,10 @@
 use std::{path::PathBuf, str::FromStr};
 
 use crate::{
-    Owner, TextureLoader, TickContext,
-    area::AreaContext,
-    base_prop::{BaseProp, Material, PropId},
-    items::{Item, item_save::ItemSave},
-    prop::Prop,
-    prop_save::PropSave,
-    props::wooden_box::wooden_box_save::WoodenBoxSave,
-    space::Space,
-    texture_loader::ClientTextureLoader,
-    weapons::bullet_impact_data::BulletImpactData,
+    DrawCommand, DrawTextParameters, Owner, TextureLoader, TickContext, area::AreaContext, base_prop::{BaseProp, Material, PropId}, items::{Item, item_save::ItemSave}, prop::Prop, prop_save::PropSave, props::wooden_box::wooden_box_save::WoodenBoxSave, rapier_to_macroquad, space::Space, texture_loader::ClientTextureLoader, weapons::bullet_impact_data::BulletImpactData,
 };
 use delegate::delegate;
-use macroquad::math::Rect;
+use macroquad::{color::WHITE, math::{Rect, Vec2}};
 use rapier2d::{
     dynamics::RigidBodyType,
     prelude::{ColliderHandle, RigidBodyHandle},
@@ -114,6 +105,26 @@ impl Prop for WoodenBox {
     }
 
     fn draw(&mut self, ctx: &mut TickContext, space: &mut Space) {
+
         self.base_prop.draw(ctx, space);
+
+        let box_draw_pos = rapier_to_macroquad(self.base_prop.position(space).translation);
+        
+        for (index, item) in self.contents.iter().enumerate() {
+
+            let item_draw_pos = Vec2::new(box_draw_pos.x + (index as f32 * 50.), box_draw_pos.y - 100.);
+
+            item.draw_preview(
+                ctx, 
+                30., 
+                self.layer(), 
+                item_draw_pos, 
+                Some(WHITE), 
+                0.
+            );
+        } 
+    
+
+  
     }
 }

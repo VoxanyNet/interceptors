@@ -111,6 +111,15 @@ impl NewSpawner {
         }
     }
 
+    pub fn hovered(&self) -> bool {
+        // TODO: implement!
+        false
+    }
+
+    pub fn get_snapping_bounding_box(&self, cursor: Vec2) -> Option<Rect> {
+        None
+    } 
+
     fn draw_items(&self, ctx: &mut TickContext) {
         let items_per_row = self.items_per_row();
         let rows = self.rows();

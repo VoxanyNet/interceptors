@@ -620,6 +620,13 @@ impl Item for BaseWeapon {
         ConsumedStatus::NotConsumed
     }
 
+    fn clone_item(
+        &self
+    ) -> Box<dyn Item>
+    {
+        Box::new(self.clone())
+    }
+
     fn use_released(
         &mut self,
         ctx: &mut TickContext,
@@ -732,7 +739,7 @@ impl Item for BaseWeapon {
         player_context: &mut PlayerContext,
     ) {
         if self.rigid_body.is_some() {
-            panic!()
+            unimplemented!()
         }
 
         let rigid_body = area_context.space.rigid_body_set.insert(
