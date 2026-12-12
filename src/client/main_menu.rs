@@ -81,39 +81,44 @@ impl MainMenu {
             .get("assets/sounds/crt_on_button.wav".into());
         self.sounds.push(sound.clone());
 
-        play_sound(
-            sound,
-            PlaySoundParams {
-                looped: false,
-                volume: 1.,
-            },
-        );
+        // play_sound(
+        //     sound,
+        //     PlaySoundParams {
+        //         looped: false,
+        //         volume: 1.,
+        //     },
+        // );
+
+        log::debug!("play sound");
 
         let sound = self
             .sound_loader
             .get("assets/sounds/hard_drive_spinning.ogg".into());
         self.sounds.push(sound.clone());
 
-        play_sound(
-            sound,
-            PlaySoundParams {
-                looped: true,
-                volume: 0.3,
-            },
-        );
+        // play_sound(
+        //     sound,
+        //     PlaySoundParams {
+        //         looped: true,
+        //         volume: 0.3,
+        //     },
+        // );
+        log::debug!("play sound");
 
         let sound = self
             .sound_loader
             .get("assets/sounds/drive_spin_up.ogg".into());
         self.sounds.push(sound.clone());
 
-        play_sound(
-            sound,
-            PlaySoundParams {
-                looped: false,
-                volume: 0.3,
-            },
-        );
+        // play_sound(
+        //     sound,
+        //     PlaySoundParams {
+        //         looped: false,
+        //         volume: 0.3,
+        //     },
+        // );
+
+        log::debug!("play sound");
     }
     pub async fn new(assets: Assets) -> Self {
         let material = load_material(
@@ -166,14 +171,16 @@ impl MainMenu {
         if !self.played_radio_chatter && RandomRange::gen_range(0, 2) == 1 {
             self.played_radio_chatter = true;
 
-            play_sound(
-                self.sound_loader
-                    .get("assets/sounds/radio_chatter.ogg".into()),
-                PlaySoundParams {
-                    looped: false,
-                    volume: 0.1,
-                },
-            );
+            // play_sound(
+            //     self.sound_loader
+            //         .get("assets/sounds/radio_chatter.ogg".into()),
+            //     PlaySoundParams {
+            //         looped: false,
+            //         volume: 0.1,
+            //     },
+            // );
+
+            log::debug!("play sound");
         }
     }
     pub fn tick(&mut self) -> Option<MainMenuResult> {
@@ -339,13 +346,14 @@ impl MainMenuUI {
         if (self.play_button.hovered || self.quit_button.hovered)
             && self.should_beep_on_button_hover
         {
-            play_sound(
-                sounds.get("assets/sounds/menu_navigation_beep.wav".into()),
-                PlaySoundParams {
-                    looped: false,
-                    volume: 0.5,
-                },
-            );
+            // play_sound(
+            //     sounds.get("assets/sounds/menu_navigation_beep.wav".into()),
+            //     PlaySoundParams {
+            //         looped: false,
+            //         volume: 0.5,
+            //     },
+            // );
+            log::debug!("play sound");
 
             self.should_beep_on_button_hover = false
         }

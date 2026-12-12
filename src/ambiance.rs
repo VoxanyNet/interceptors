@@ -33,13 +33,14 @@ impl Ambiance {
     pub fn start_if_stopped(&mut self, sounds: &mut SoundLoader) {
         if self.sound.is_none() {
             let sound = sounds.get(self.path.clone());
-            play_sound(
-                sound,
-                PlaySoundParams {
-                    looped: true,
-                    volume: self.volume,
-                },
-            );
+            // play_sound(
+            //     sound,
+            //     PlaySoundParams {
+            //         looped: true,
+            //         volume: self.volume,
+            //     },
+            // );
+            log::debug!("play sound");
 
             self.sound = Some(sound.clone());
         }

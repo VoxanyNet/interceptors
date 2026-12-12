@@ -108,21 +108,21 @@ impl Prop for WoodenBox {
 
         self.base_prop.draw(ctx, space);
 
-        let box_draw_pos = rapier_to_macroquad(self.base_prop.position(space).translation);
+        // let box_draw_pos = rapier_to_macroquad(self.base_prop.position(space).translation);
         
-        for (index, item) in self.contents.iter().enumerate() {
+        // for (index, item) in self.contents.iter().enumerate() {
 
-            let item_draw_pos = Vec2::new(box_draw_pos.x + (index as f32 * 50.), box_draw_pos.y - 100.);
+        //     let item_draw_pos = Vec2::new(box_draw_pos.x + (index as f32 * 50.), box_draw_pos.y - 100.);
 
-            item.draw_preview(
-                ctx, 
-                30., 
-                self.layer(), 
-                item_draw_pos, 
-                Some(WHITE), 
-                0.
-            );
-        } 
+        //     item.draw_preview(
+        //         ctx, 
+        //         30., 
+        //         self.layer(), 
+        //         item_draw_pos, 
+        //         Some(WHITE), 
+        //         0.
+        //     );
+        // } 
     
 
   

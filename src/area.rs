@@ -570,10 +570,6 @@ impl Area {
                     cool_wooden_box.clone_item()
                 ],
             };
-
-            println!("{}", cooler_wooden_box.clone_item().same(cooler_wooden_box.clone_item().as_ref()));
-
-            println!("{}", cool_wooden_box.clone_item().same(cooler_wooden_box.clone_item().as_ref()));
             
             // this is epic
             let new_prop = WoodenBox::new(

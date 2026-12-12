@@ -71,7 +71,7 @@ fn window_conf() -> Conf {
         window_height: 720,
         window_resizable: true,
         fullscreen: false,
-        high_dpi: true,
+        high_dpi: false,
         platform: Platform::default(),
         ..Default::default()
     };

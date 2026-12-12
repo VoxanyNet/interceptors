@@ -178,13 +178,14 @@ impl BaseWeapon {
                     let sound = ctx
                         .sounds
                         .get(PathBuf::from("assets\\sounds\\pistol_dry_fire.wav"));
-                    play_sound(
-                        sound,
-                        PlaySoundParams {
-                            looped: false,
-                            volume: 0.2,
-                        },
-                    );
+                    // play_sound(
+                    //     sound,
+                    //     PlaySoundParams {
+                    //         looped: false,
+                    //         volume: 0.2,
+                    //     },
+                    // );
+                    log::debug!("play sound");
                 }
             }
 
@@ -193,13 +194,14 @@ impl BaseWeapon {
     }
 
     pub fn play_fire_sound(&self, ctx: &mut ClientTickContext) {
-        play_sound(
-            ctx.sounds.get(self.fire_sound_path.clone()),
-            PlaySoundParams {
-                looped: false,
-                volume: 0.2,
-            },
-        );
+        // play_sound(
+        //     ctx.sounds.get(self.fire_sound_path.clone()),
+        //     PlaySoundParams {
+        //         looped: false,
+        //         volume: 0.2,
+        //     },
+        // );
+        log::debug!("play sound");
     }
 
     fn get_bullet_vectors(
@@ -246,13 +248,14 @@ impl BaseWeapon {
         return if let Some(hold_fire_begin_sound) = &self.hold_fire_begin_sound_path {
             let sound = ctx.sounds.get(hold_fire_begin_sound.clone());
 
-            play_sound(
-                sound,
-                PlaySoundParams {
-                    looped: false,
-                    volume: 0.2,
-                },
-            );
+            // play_sound(
+            //     sound,
+            //     PlaySoundParams {
+            //         looped: false,
+            //         volume: 0.2,
+            //     },
+            // );
+            log::debug!("play sound");
         };
     }
 
@@ -260,13 +263,14 @@ impl BaseWeapon {
         if let Some(hold_fire_end_sound) = &self.hold_fire_end_sound_path {
             let sound = ctx.sounds.get(hold_fire_end_sound.clone());
 
-            play_sound(
-                sound,
-                PlaySoundParams {
-                    looped: false,
-                    volume: 0.2,
-                },
-            );
+            // play_sound(
+            //     sound,
+            //     PlaySoundParams {
+            //         looped: false,
+            //         volume: 0.2,
+            //     },
+            // );
+            log::debug!("play sound");
         }
     }
 

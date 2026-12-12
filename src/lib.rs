@@ -1,12 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
-    f32::consts::PI,
-    fmt::Debug,
-    fs::read_to_string,
-    net::{TcpListener, TcpStream},
-    path::PathBuf,
-    process::exit,
-    str::FromStr,
+    collections::{HashMap, HashSet, VecDeque}, f32::consts::PI, fmt::Debug, fs::read_to_string, net::{TcpListener, TcpStream}, path::PathBuf, process::exit, str::FromStr, time::Instant,
 };
 
 use derive_more::From;
@@ -1023,9 +1016,12 @@ impl DrawCommands {
         _materials: &MaterialLoader,
         clear: bool, // your not a real coder!!!!
     ) {
+
+    
         if let Some(default_camera) = default_camera {
             set_camera(default_camera);
         }
+  
 
         if clear {
             clear_background(BLACK);
@@ -1322,7 +1318,9 @@ impl DrawCommands {
 
         self.clear();
 
+        let then = Instant::now();
         set_default_camera();
+        debug_strings.push(format!("Set default cameradfsfjasfsfa: {:?}", then.elapsed()));
     }
 }
 

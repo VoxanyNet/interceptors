@@ -1162,8 +1162,10 @@ impl Client {
         })
         .into();
 
+    
         self.world.draw(&mut ctx);
-
+        
+        let then = web_time::Instant::now();
         self.draw_commands
             .render(
                 &mut self.debug_strings,
@@ -1175,12 +1177,14 @@ impl Client {
             )
             .await;
 
-        self.normal_map_draw_commands.render(
-            &self.textures,
-            &mut self.normals_render_target,
-            self.camera_rect,
-            &self.material_loader,
-        );
+        self.debug_strings.push(format!("RENDER: {:?}", then.elapsed()));
+
+        // self.normal_map_draw_commands.render(
+        //     &self.textures,
+        //     &mut self.normals_render_target,
+        //     self.camera_rect,
+        //     &self.material_loader,
+        // );
 
         //gl_use_material(&self.lighting_material);
 
@@ -1248,7 +1252,9 @@ impl Client {
             .await;
     }
     pub async fn draw(&mut self) {
+        let then = web_time::Instant::now();
         self.draw_world().await;
+        self.debug_strings.push(format!("Draw world time: {:?}", then.elapsed()));
         self.draw_hud().await;
 
         // hud stuff needs to be here for now and use the native draw functions until i add a draw_hud function

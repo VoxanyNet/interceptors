@@ -540,6 +540,8 @@ impl BaseProp {
     }
 
     fn update_destroyed_texture(&mut self, ctx: &mut TickContext) {
+
+        log::debug!("updating");
         let texture = ctx.client_textures().get(&self.sprite_path).clone();
         let height = texture.height();
         let width = texture.width();
@@ -551,7 +553,6 @@ impl BaseProp {
 
         let mut rectangles: Vec<Rect> = Vec::new();
 
-        log::debug!("{:?}", self.removed_voxels);
 
         for removed_voxel in &self.removed_voxels {
             rectangles.push(Rect {
